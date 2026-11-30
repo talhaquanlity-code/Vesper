@@ -1,0 +1,227 @@
+@import "tailwindcss";
+
+/* Reset & Box Sizing */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-family: var(--font-sans, 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif);
+  background-color: var(--canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  height: 100%;
+}
+
+body {
+  height: 100%;
+  width: 100%;
+  background-color: var(--canvas);
+  color: var(--ink);
+  overflow: hidden; /* Dedicated scrolling handled inside main container */
+  user-select: text;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Custom Minimal Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--surface-4);
+}
+
+/* Hidden scrollbars for horizontal snap containers */
+.scrollbar-none::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none !important;
+}
+
+.scrollbar-none,
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Tabular Numerals for all figures & dates (Plus Jakarta Sans) */
+.num,
+.tabular,
+[data-tabular="true"] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Links & Buttons reset */
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+input, select, textarea {
+  font: inherit;
+  color: inherit;
+  border: none;
+  outline: none;
+  background: transparent;
+}
+
+/* Soft Circular Icon Buttons (36-40px, --surface-2, hover --surface-3, no border) */
+.icon-btn-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-1);
+  box-shadow: 0 1px 3px rgba(18, 24, 38, 0.05);
+  color: var(--ink-2);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms ease;
+  user-select: none;
+}
+
+.icon-btn-soft:hover {
+  background-color: var(--surface-3);
+  color: var(--ink);
+}
+
+.icon-btn-soft:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+/* Primary Lime Button (Add Contract) */
+.btn-primary-lime {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 18px;
+  background-color: var(--lime);
+  color: #0F172A;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 2px 8px rgba(203, 245, 55, 0.3);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms ease;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.btn-primary-lime:hover {
+  background-color: var(--lime-dim);
+}
+
+.btn-primary-lime:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+/* Secondary Button */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 18px;
+  background-color: var(--surface-2);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.btn-secondary:hover {
+  background-color: var(--surface-3);
+}
+
+/* Input Fields on --surface-2 Wells */
+.input-well {
+  position: relative;
+  background-color: var(--surface-2);
+  border-radius: var(--radius-inner);
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  transition: background-color 160ms ease;
+}
+
+.input-well:focus-within {
+  background-color: var(--surface-1);
+  box-shadow: 0 0 0 2px var(--lime), var(--shadow-card);
+}
+
+.input-well input,
+.input-well select,
+.input-well textarea {
+  width: 100%;
+  height: 100%;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.input-well select {
+  cursor: pointer;
+}
+
+.input-well input::placeholder,
+.input-well textarea::placeholder {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+/* Screen Reader Accessible Only */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
