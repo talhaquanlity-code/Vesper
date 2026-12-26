@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useReducer, useEffect, useMemo, useCallback } from 'react';
 import { storage } from './storageAdapter.js';
-import { generateSeedData } from '../seed/seedData.js';
-import {
-  formatUTCDate,
-  parseUTCDate
-} from '../engine/dateUtils.js';
+import { api, dollarsToCents } from '../data/api.js';
+import { useAuth } from './authContext.jsx';
+import { useNotifications } from './notificationContext.jsx';
+import { formatUTCDate } from '../engine/dateUtils.js';
 import {
   dropDeadDate,
   daysUntilNotice,
@@ -16,13 +15,13 @@ import {
   alreadyLockedInSpend,
   totalSaved,
   rollForward,
-  computeDueReminders,
-  getReminderKey
+  computeDueReminders
 } from '../engine/calculations.js';
 
 const RadarContext = createContext(null);
 
 const ACTIONS = {
+  SET_LOADING: 'SET_LOADING',
   INITIALIZE: 'INITIALIZE',
   SET_VIEW: 'SET_VIEW',
   SELECT_CONTRACT: 'SELECT_CONTRACT',
@@ -32,27 +31,29 @@ const ACTIONS = {
   ADD_CONTRACT: 'ADD_CONTRACT',
   BULK_ADD_CONTRACTS: 'BULK_ADD_CONTRACTS',
   UPDATE_CONTRACT: 'UPDATE_CONTRACT',
+  DELETE_CONTRACT: 'DELETE_CONTRACT',
   APPLY_RESOLUTION: 'APPLY_RESOLUTION',
   TRIGGER_UNDO: 'TRIGGER_UNDO',
   CLEAR_UNDO: 'CLEAR_UNDO',
-  DISMISS_REMINDER: 'DISMISS_REMINDER',
-  MARK_REMINDER_SENT: 'MARK_REMINDER_SENT',
-  LOAD_SEED_DATA: 'LOAD_SEED_DATA',
+  UPDATE_REMINDER: 'UPDATE_REMINDER',
   RESET_ALL: 'RESET_ALL'
 };
 
 function radarReducer(state, action) {
   switch (action.type) {
-    case ACTIONS.INITIALIZE: {
+    case ACTIONS.SET_LOADING:
+      return { ...state, isLoadingWorkspaceData: action.payload };
+
+    case ACTIONS.INITIALIZE:
       return {
         ...state,
         contracts: action.payload.contracts,
         decisionLog: action.payload.decisionLog,
         reminders: action.payload.reminders,
-        simulatedDate: action.payload.simulatedDate,
-        isLoaded: true
+        isLoaded: true,
+        isLoadingWorkspaceData: false,
+        undoState: null
       };
-    }
 
     case ACTIONS.SET_VIEW:
       return { ...state, activeView: action.payload };
@@ -71,52 +72,48 @@ function radarReducer(state, action) {
 
     case ACTIONS.ADD_CONTRACT: {
       const { contract, logEntry } = action.payload;
-      const updatedContracts = [contract, ...state.contracts];
-      const updatedLog = [logEntry, ...state.decisionLog];
-      storage.setContracts(updatedContracts);
-      storage.setDecisionLog(updatedLog);
       return {
         ...state,
-        contracts: updatedContracts,
-        decisionLog: updatedLog,
+        contracts: [contract, ...state.contracts],
+        decisionLog: logEntry ? [logEntry, ...state.decisionLog] : state.decisionLog,
         activeContractId: contract.id
       };
     }
 
     case ACTIONS.BULK_ADD_CONTRACTS: {
-      const { newContracts, newLogs } = action.payload;
-      const updatedContracts = [...newContracts, ...state.contracts];
-      const updatedLog = [...newLogs, ...state.decisionLog];
-      storage.setContracts(updatedContracts);
-      storage.setDecisionLog(updatedLog);
+      const { newContracts } = action.payload;
       return {
         ...state,
-        contracts: updatedContracts,
-        decisionLog: updatedLog
+        contracts: [...newContracts, ...state.contracts]
       };
     }
 
     case ACTIONS.UPDATE_CONTRACT: {
-      const { id, updates } = action.payload;
-      const updatedContracts = state.contracts.map(c => (c.id === id ? { ...c, ...updates } : c));
-      storage.setContracts(updatedContracts);
-      return { ...state, contracts: updatedContracts };
+      const { id, updatedContract } = action.payload;
+      return {
+        ...state,
+        contracts: state.contracts.map(c => (c.id === id ? updatedContract : c))
+      };
+    }
+
+    case ACTIONS.DELETE_CONTRACT: {
+      const id = action.payload;
+      return {
+        ...state,
+        contracts: state.contracts.filter(c => c.id !== id),
+        activeContractId: state.activeContractId === id ? null : state.activeContractId
+      };
     }
 
     case ACTIONS.APPLY_RESOLUTION: {
       const { updatedContract, logEntry, previousContract, description } = action.payload;
-      const updatedContracts = state.contracts.map(c => (c.id === updatedContract.id ? updatedContract : c));
-      const updatedLog = [logEntry, ...state.decisionLog];
-      storage.setContracts(updatedContracts);
-      storage.setDecisionLog(updatedLog);
-
       return {
         ...state,
-        contracts: updatedContracts,
-        decisionLog: updatedLog,
+        contracts: state.contracts.map(c => (c.id === updatedContract.id ? updatedContract : c)),
+        decisionLog: logEntry ? [logEntry, ...state.decisionLog] : state.decisionLog,
         undoState: {
           previousContract,
-          logId: logEntry.id,
+          logId: logEntry?.id || null,
           description,
           expiresAt: Date.now() + 10000
         }
@@ -126,15 +123,10 @@ function radarReducer(state, action) {
     case ACTIONS.TRIGGER_UNDO: {
       if (!state.undoState) return state;
       const { previousContract, logId } = state.undoState;
-      const updatedContracts = state.contracts.map(c => (c.id === previousContract.id ? previousContract : c));
-      const updatedLog = state.decisionLog.filter(l => l.id !== logId);
-      storage.setContracts(updatedContracts);
-      storage.setDecisionLog(updatedLog);
-
       return {
         ...state,
-        contracts: updatedContracts,
-        decisionLog: updatedLog,
+        contracts: state.contracts.map(c => (c.id === previousContract.id ? previousContract : c)),
+        decisionLog: logId ? state.decisionLog.filter(l => l.id !== logId) : state.decisionLog,
         undoState: null
       };
     }
@@ -142,52 +134,24 @@ function radarReducer(state, action) {
     case ACTIONS.CLEAR_UNDO:
       return { ...state, undoState: null };
 
-    case ACTIONS.DISMISS_REMINDER: {
-      const { reminder } = action.payload;
-      const updatedReminders = [
-        ...state.reminders.filter(r => r.key !== reminder.key),
-        { ...reminder, state: 'Dismissed' }
-      ];
-      storage.setReminders(updatedReminders);
-      return { ...state, reminders: updatedReminders };
-    }
-
-    case ACTIONS.MARK_REMINDER_SENT: {
-      const { reminder } = action.payload;
-      const updatedReminders = [
-        ...state.reminders.filter(r => r.key !== reminder.key),
-        { ...reminder, state: 'Sent' }
-      ];
-      storage.setReminders(updatedReminders);
-      return { ...state, reminders: updatedReminders };
-    }
-
-    case ACTIONS.LOAD_SEED_DATA: {
-      const { contracts, decisionLog, reminders } = action.payload;
-      storage.setContracts(contracts);
-      storage.setDecisionLog(decisionLog);
-      storage.setReminders(reminders);
+    case ACTIONS.UPDATE_REMINDER: {
+      const updated = action.payload;
       return {
         ...state,
-        contracts,
-        decisionLog,
-        reminders,
-        undoState: null,
-        activeContractId: null
+        reminders: [...state.reminders.filter(r => r.key !== updated.key), updated]
       };
     }
 
-    case ACTIONS.RESET_ALL: {
-      storage.clearAll();
+    case ACTIONS.RESET_ALL:
       return {
         ...state,
         contracts: [],
         decisionLog: [],
         reminders: [],
         undoState: null,
-        activeContractId: null
+        activeContractId: null,
+        isLoadingWorkspaceData: false
       };
-    }
 
     default:
       return state;
@@ -195,57 +159,39 @@ function radarReducer(state, action) {
 }
 
 export function RadarProvider({ children }) {
-  // Read initial hash for deep linking (#view or #view/contract=id)
+  const { isLoggedIn, activeWorkspaceId, currentUser, isAdmin, canViewOthersData, preferences } = useAuth();
+  const { pushNotification } = useNotifications();
+
   const getInitialFromHash = (fallbackView = 'radar') => {
     try {
       const raw = window.location.hash.replace(/^#\/?/, '');
       if (!raw) return { view: fallbackView, contractId: null };
-
       const [viewPart, contractPart] = raw.split('/');
       if (viewPart.startsWith('contract=')) {
         return { view: fallbackView, contractId: viewPart.replace('contract=', '') };
       }
-
       const normalizedView = viewPart === 'add-import' ? 'import' : viewPart;
-      const validViews = ['radar', 'contracts', 'import', 'reminders', 'savings', 'team', 'settings'];
+      const validViews = ['radar', 'contracts', 'import', 'reminders', 'savings', 'team', 'settings', 'profile', 'tours'];
       const resolvedView = validViews.includes(normalizedView) ? normalizedView : 'radar';
       const contractId = contractPart && contractPart.startsWith('contract=')
         ? contractPart.replace('contract=', '')
         : null;
-
       return { view: resolvedView, contractId };
-    } catch {}
-    return { view: fallbackView, contractId: null };
+    } catch {
+      return { view: fallbackView, contractId: null };
+    }
   };
 
   const getInitialState = () => {
     const route = getInitialFromHash();
-    let savedContracts = storage.getContracts();
-    let savedLog = storage.getDecisionLog();
-    let savedReminders = storage.getReminders();
-    let savedSimulatedDate = storage.getSimulatedDate();
-
-    const actualToday = formatUTCDate(new Date());
-    const initToday = savedSimulatedDate || actualToday;
-
-    if (!savedContracts || savedContracts.length === 0) {
-      const seed = generateSeedData(initToday);
-      savedContracts = seed.contracts;
-      savedLog = seed.decisionLog;
-      savedReminders = seed.reminders;
-      storage.setContracts(savedContracts);
-      storage.setDecisionLog(savedLog);
-      storage.setReminders(savedReminders);
-    }
-
     return {
-      contracts: savedContracts,
-      decisionLog: savedLog,
-      reminders: savedReminders,
-      simulatedDate: savedSimulatedDate,
+      contracts: [],
+      decisionLog: [],
+      reminders: [],
+      simulatedDate: storage.getSimulatedDate(),
       activeView: route.view,
       activeContractId: route.contractId,
-      riskWindow: 60,
+      riskWindow: preferences?.defaultWindowDays || 60,
       filters: {
         owner: 'all',
         category: 'all',
@@ -253,13 +199,19 @@ export function RadarProvider({ children }) {
         search: ''
       },
       undoState: null,
-      isLoaded: true
+      isLoaded: false,
+      isLoadingWorkspaceData: false
     };
   };
 
   const [state, dispatch] = useReducer(radarReducer, undefined, getInitialState);
 
-  // Listen to hash changes for browser history back/forward navigation
+  useEffect(() => {
+    if (preferences?.defaultWindowDays && [30, 60, 90].includes(preferences.defaultWindowDays)) {
+      dispatch({ type: ACTIONS.SET_RISK_WINDOW, payload: preferences.defaultWindowDays });
+    }
+  }, [preferences?.defaultWindowDays]);
+
   useEffect(() => {
     const handleHashChange = () => {
       const route = getInitialFromHash();
@@ -270,40 +222,35 @@ export function RadarProvider({ children }) {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  // Today reference: either simulated override or actual UTC today
   const actualTodayStr = useMemo(() => formatUTCDate(new Date()), []);
   const today = state.simulatedDate || actualTodayStr;
 
-  // Initialize on mount
-  useEffect(() => {
-    let savedContracts = storage.getContracts();
-    let savedLog = storage.getDecisionLog();
-    let savedReminders = storage.getReminders();
-    let savedSimulatedDate = storage.getSimulatedDate();
-
-    // If no contracts exist in storage, load seed data automatically
-    if (!savedContracts || savedContracts.length === 0) {
-      const seed = generateSeedData(today);
-      savedContracts = seed.contracts;
-      savedLog = seed.decisionLog;
-      savedReminders = seed.reminders;
-      storage.setContracts(savedContracts);
-      storage.setDecisionLog(savedLog);
-      storage.setReminders(savedReminders);
+  const refreshWorkspaceData = useCallback(async () => {
+    if (!isLoggedIn || !activeWorkspaceId) {
+      dispatch({ type: ACTIONS.RESET_ALL });
+      return;
     }
+    dispatch({ type: ACTIONS.SET_LOADING, payload: true });
+    try {
+      const [contracts, decisionLog, reminders] = await Promise.all([
+        api.getContracts(activeWorkspaceId),
+        api.getDecisionLogs(activeWorkspaceId),
+        api.getReminders(activeWorkspaceId)
+      ]);
+      dispatch({
+        type: ACTIONS.INITIALIZE,
+        payload: { contracts, decisionLog, reminders }
+      });
+    } catch (err) {
+      console.error('Failed to load workspace data from Supabase:', err);
+      dispatch({ type: ACTIONS.SET_LOADING, payload: false });
+    }
+  }, [isLoggedIn, activeWorkspaceId]);
 
-    dispatch({
-      type: ACTIONS.INITIALIZE,
-      payload: {
-        contracts: savedContracts,
-        decisionLog: savedLog,
-        reminders: savedReminders,
-        simulatedDate: savedSimulatedDate
-      }
-    });
-  }, [today]);
+  useEffect(() => {
+    refreshWorkspaceData();
+  }, [refreshWorkspaceData]);
 
-  // Undo countdown timer management
   useEffect(() => {
     if (!state.undoState) return;
     const remainingTime = state.undoState.expiresAt - Date.now();
@@ -317,21 +264,30 @@ export function RadarProvider({ children }) {
     return () => clearTimeout(timer);
   }, [state.undoState]);
 
-  // Periodic reminder calculation (app load and hourly)
-  useEffect(() => {
-    if (!state.isLoaded || state.contracts.length === 0) return;
-    const interval = setInterval(() => {
-      // Re-trigger due reminder calculation
-    }, 3600000);
-    return () => clearInterval(interval);
-  }, [state.isLoaded, state.contracts.length]);
+  const visibleRawContracts = useMemo(() => {
+    if (isAdmin || canViewOthersData) return state.contracts;
+    const uName = (currentUser?.name || '').toLowerCase();
+    const uEmail = (currentUser?.email || '').toLowerCase();
+    return state.contracts.filter(c => {
+      const cName = (c.owner_name || '').toLowerCase();
+      const cEmail = (c.owner_email || '').toLowerCase();
+      return (uName && cName === uName) || (uEmail && cEmail === uEmail);
+    });
+  }, [state.contracts, isAdmin, canViewOthersData, currentUser?.name, currentUser?.email]);
 
-  // Enriched contracts: derived drop_dead_date, days_until_notice, tier, annualized_value
+  const visibleContractIds = useMemo(() => new Set(visibleRawContracts.map(c => c.id)), [visibleRawContracts]);
+
+  const visibleDecisionLog = useMemo(() => {
+    if (isAdmin || canViewOthersData) return state.decisionLog;
+    return state.decisionLog.filter(l => visibleContractIds.has(l.contract_id));
+  }, [state.decisionLog, isAdmin, canViewOthersData, visibleContractIds]);
+
   const enrichedContracts = useMemo(() => {
-    return state.contracts.map(c => {
-      const dd = dropDeadDate(c.end_date, c.notice_period_days);
+    return visibleRawContracts.map(c => {
+      const dd = c.drop_dead_date || dropDeadDate(c.end_date, c.notice_period_days);
       const days = daysUntilNotice(dd, today);
-      const tier = getUrgencyTier(days);
+      const isActiveOrReview = c.status === 'Active' || c.status === 'In Review';
+      const tier = isActiveOrReview ? getUrgencyTier(days) : c.status;
       const annual = annualizedValue(c.cost_amount, c.billing_cycle);
       const monthly = monthlyEquivalent(c.cost_amount, c.billing_cycle);
 
@@ -344,27 +300,22 @@ export function RadarProvider({ children }) {
         monthly_equivalent: monthly
       };
     });
-  }, [state.contracts, today]);
+  }, [visibleRawContracts, today]);
 
-  // Filtered contracts
   const filteredContracts = useMemo(() => {
     return enrichedContracts.filter(c => {
-      // Search by vendor name
       if (state.filters.search) {
         const query = state.filters.search.toLowerCase().trim();
         const matchesVendor = c.vendor_name.toLowerCase().includes(query);
         const matchesContract = (c.contract_name || '').toLowerCase().includes(query);
         if (!matchesVendor && !matchesContract) return false;
       }
-      // Owner filter
       if (state.filters.owner !== 'all' && c.owner_name !== state.filters.owner) {
         return false;
       }
-      // Category filter
       if (state.filters.category !== 'all' && c.category !== state.filters.category) {
         return false;
       }
-      // Tier filter
       if (state.filters.tier !== 'all' && c.urgency_tier !== state.filters.tier) {
         return false;
       }
@@ -372,7 +323,6 @@ export function RadarProvider({ children }) {
     });
   }, [enrichedContracts, state.filters]);
 
-  // Sorted contracts: default daysUntilNotice ascending, Missed at bottom
   const sortedContracts = useMemo(() => {
     return [...filteredContracts].sort((a, b) => {
       const aIsMissed = a.urgency_tier === 'Missed';
@@ -383,76 +333,61 @@ export function RadarProvider({ children }) {
     });
   }, [filteredContracts]);
 
-  // Grouped contracts for the Ledger view
   const groupedContracts = useMemo(() => {
     const critical = sortedContracts.filter(c => c.status === 'Active' && c.urgency_tier === 'Critical');
     const actionWindow = sortedContracts.filter(c => c.status === 'Active' && c.urgency_tier === 'Action Window');
     const safe = sortedContracts.filter(c => c.status === 'Active' && c.urgency_tier === 'Safe');
     const missed = sortedContracts.filter(c => c.status === 'Active' && c.urgency_tier === 'Missed');
     const otherStatus = sortedContracts.filter(c => c.status !== 'Active');
-
-    return {
-      critical,
-      actionWindow,
-      safe,
-      missed,
-      otherStatus
-    };
+    return { critical, actionWindow, safe, missed, otherStatus };
   }, [sortedContracts]);
 
-  // Headline metrics (recomputed from filtered contracts)
   const headlineMetrics = useMemo(() => {
     const riskSum = spendAtRisk(filteredContracts, state.riskWindow, today);
     const atRiskList = contractsAtRisk(filteredContracts, state.riskWindow, today);
     const lockedIn = alreadyLockedInSpend(filteredContracts, today);
-    const saved = totalSaved(state.decisionLog);
-
+    const saved = totalSaved(visibleDecisionLog);
     return {
       atRiskSum: riskSum,
       atRiskCount: atRiskList.length,
       lockedInSpend: lockedIn,
       totalSaved: saved
     };
-  }, [filteredContracts, state.riskWindow, today, state.decisionLog]);
+  }, [filteredContracts, state.riskWindow, today, visibleDecisionLog]);
 
-  // Unique options for filter menus
   const filterOptions = useMemo(() => {
-    const owners = Array.from(new Set(state.contracts.map(c => c.owner_name).filter(Boolean))).sort();
-    const categories = Array.from(new Set(state.contracts.map(c => c.category).filter(Boolean))).sort();
+    const owners = Array.from(new Set(visibleRawContracts.map(c => c.owner_name).filter(Boolean))).sort();
+    const categories = Array.from(new Set(visibleRawContracts.map(c => c.category).filter(Boolean))).sort();
     return { owners, categories };
-  }, [state.contracts]);
+  }, [visibleRawContracts]);
 
-  // Active contract for the side sheet
   const activeContract = useMemo(() => {
     if (!state.activeContractId) return null;
     return enrichedContracts.find(c => c.id === state.activeContractId) || null;
   }, [enrichedContracts, state.activeContractId]);
 
-  // Active contract history
   const activeContractHistory = useMemo(() => {
     if (!state.activeContractId) return [];
-    const active = state.contracts.find(c => c.id === state.activeContractId);
-    if (active && active.history && active.history.length > 0) {
-      return [...active.history].sort((a, b) => (b.date > a.date ? 1 : -1));
-    }
-    return state.decisionLog
+    return visibleDecisionLog
       .filter(l => l.contract_id === state.activeContractId)
       .map(l => ({
         id: l.id,
-        date: l.timestamp || l.decision_date,
-        action: l.action_taken || l.decision_type || 'Update',
+        date: l.timestamp,
+        action: l.action_taken || 'Update',
         note: l.notes,
         savingsDelta: l.cost_saved || 0
       }))
       .sort((a, b) => (b.date > a.date ? 1 : -1));
-  }, [state.contracts, state.decisionLog, state.activeContractId]);
+  }, [visibleDecisionLog, state.activeContractId]);
 
-  // Reminders queue
   const dueReminders = useMemo(() => {
-    return computeDueReminders(state.contracts, state.reminders, today);
-  }, [state.contracts, state.reminders, today]);
+    return computeDueReminders(visibleRawContracts, state.reminders, today);
+  }, [visibleRawContracts, state.reminders, today]);
 
-  // Action dispatches
+  const hasDemoData = useMemo(() => {
+    return state.contracts.some(c => c.is_demo) || state.decisionLog.some(l => l.is_demo);
+  }, [state.contracts, state.decisionLog]);
+
   const setView = useCallback((view) => {
     try {
       const targetHash = `#${view}`;
@@ -483,8 +418,8 @@ export function RadarProvider({ children }) {
     dispatch({ type: ACTIONS.SELECT_CONTRACT, payload: null });
   }, [state.activeView]);
 
-  const setRiskWindow = useCallback((window) => {
-    dispatch({ type: ACTIONS.SET_RISK_WINDOW, payload: window });
+  const setRiskWindow = useCallback((win) => {
+    dispatch({ type: ACTIONS.SET_RISK_WINDOW, payload: win });
   }, []);
 
   const setFilters = useCallback((filters) => {
@@ -496,105 +431,68 @@ export function RadarProvider({ children }) {
     dispatch({ type: ACTIONS.SET_SIMULATED_DATE, payload: dateStr });
   }, []);
 
-  const addContract = useCallback((contractData) => {
-    const id = `contract_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
-    const initialHistory = contractData.history || [
-      {
-        id: `hist_${id}_init`,
-        date: contractData.start_date || today,
-        action: 'Created',
-        note: contractData.notes || 'Contract added to Vesper.',
-        savingsDelta: 0
-      }
-    ];
-    const contract = {
-      ...contractData,
-      id,
-      status: contractData.status || 'Active',
-      history: initialHistory
-    };
-    const logEntry = {
-      id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      contract_id: id,
-      action_taken: 'Created',
-      timestamp: today,
-      cost_saved: 0,
-      notes: contractData.importNote || 'Contract added to Vesper.'
-    };
-    dispatch({ type: ACTIONS.ADD_CONTRACT, payload: { contract, logEntry } });
-    return id;
-  }, [today]);
-
-  const bulkAddContracts = useCallback((contractList) => {
-    const newContracts = [];
-    const newLogs = [];
-
-    contractList.forEach(data => {
-      const id = `contract_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
-      const initialHistory = data.history || [
-        {
-          id: `hist_${id}_init`,
-          date: data.start_date || today,
-          action: 'Created',
-          note: 'Imported via CSV bulk upload.',
-          savingsDelta: 0
-        }
-      ];
-      const contract = {
-        ...data,
-        id,
-        status: data.status || 'Active',
-        history: initialHistory
-      };
-      newContracts.push(contract);
-      newLogs.push({
-        id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-        contract_id: id,
-        action_taken: 'Created',
-        timestamp: today,
-        cost_saved: 0,
-        notes: 'Imported via CSV bulk upload.'
-      });
+  const addContract = useCallback(async (contractData) => {
+    if (!activeWorkspaceId || !currentUser?.id) return null;
+    const created = await api.createContract(contractData, activeWorkspaceId, currentUser.id);
+    dispatch({ type: ACTIONS.ADD_CONTRACT, payload: { contract: created, logEntry: null } });
+    pushNotification({
+      category: 'activity',
+      title: 'New contract added',
+      body: `${created.vendor_name} (${created.owner_name || 'Unassigned'})`,
+      adminOnly: true,
+      contractId: created.id,
+      showToast: true
     });
+    api.getReminders(activeWorkspaceId).then((reminders) => {
+      dispatch({
+        type: ACTIONS.INITIALIZE,
+        payload: { contracts: [created, ...state.contracts], decisionLog: state.decisionLog, reminders }
+      });
+    }).catch(() => {});
+    return created.id;
+  }, [activeWorkspaceId, currentUser?.id, pushNotification, state.contracts, state.decisionLog]);
 
-    dispatch({ type: ACTIONS.BULK_ADD_CONTRACTS, payload: { newContracts, newLogs } });
-  }, [today]);
+  const bulkAddContracts = useCallback(async (contractList) => {
+    if (!activeWorkspaceId || !currentUser?.id) return { inserted: [], skippedCount: 0 };
+    const result = await api.bulkCreateContracts(contractList, activeWorkspaceId, currentUser.id);
+    if (result.inserted.length > 0) {
+      dispatch({ type: ACTIONS.BULK_ADD_CONTRACTS, payload: { newContracts: result.inserted } });
+    }
+    return result;
+  }, [activeWorkspaceId, currentUser?.id]);
 
-  const updateContract = useCallback((id, updates) => {
-    dispatch({ type: ACTIONS.UPDATE_CONTRACT, payload: { id, updates } });
+  const updateContract = useCallback(async (id, updates) => {
+    const updated = await api.updateContract(id, updates);
+    dispatch({ type: ACTIONS.UPDATE_CONTRACT, payload: { id, updatedContract: updated } });
+    return updated;
   }, []);
 
-  // Workflows: Renew, Renegotiate, Cancel, In Review with 10-second Undo
-  const resolveRenew = useCallback((contractId) => {
+  const deleteContract = useCallback(async (id) => {
+    await api.deleteContract(id);
+    dispatch({ type: ACTIONS.DELETE_CONTRACT, payload: id });
+  }, []);
+
+  const resolveRenew = useCallback(async (contractId) => {
     const previousContract = state.contracts.find(c => c.id === contractId);
-    if (!previousContract) return;
-
+    if (!previousContract || !activeWorkspaceId) return;
     const rolled = rollForward(previousContract.start_date, previousContract.end_date);
-    const historyItem = {
-      id: `hist_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      date: today,
-      action: 'Renewed',
-      note: `Rolled forward term for ${rolled.termMonths} months (new end date: ${rolled.endDate}).`,
-      savingsDelta: 0
-    };
-
-    const updatedContract = {
-      ...previousContract,
+    const updatedContract = await api.updateContract(contractId, {
       start_date: rolled.startDate,
       end_date: rolled.endDate,
-      status: 'Active',
-      history: [historyItem, ...(previousContract.history || [])]
-    };
-
-    const logEntry = {
-      id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      contract_id: contractId,
-      action_taken: 'Renewed',
-      timestamp: today,
-      cost_saved: 0,
+      status: 'Active'
+    });
+    const logEntry = await api.createDecisionLog({
+      workspaceId: activeWorkspaceId,
+      contractId,
+      vendorName: previousContract.vendor_name,
+      action: 'Renewed',
+      previousAnnualCents: dollarsToCents(annualizedValue(previousContract.cost_amount, previousContract.billing_cycle)),
+      newAnnualCents: dollarsToCents(annualizedValue(previousContract.cost_amount, previousContract.billing_cycle)),
+      savedAnnualCents: 0,
+      decidedBy: currentUser?.id,
+      decidedByName: currentUser?.name,
       notes: `Rolled forward term for ${rolled.termMonths} months (new end date: ${rolled.endDate}).`
-    };
-
+    });
     dispatch({
       type: ACTIONS.APPLY_RESOLUTION,
       payload: {
@@ -604,42 +502,34 @@ export function RadarProvider({ children }) {
         description: `Renewed ${previousContract.vendor_name}. Term rolled forward to ${rolled.endDate}.`
       }
     });
-  }, [state.contracts, today]);
+  }, [state.contracts, activeWorkspaceId, currentUser?.id, currentUser?.name]);
 
-  const resolveRenegotiate = useCallback((contractId, { newCostAmount, reasonNote }) => {
+  const resolveRenegotiate = useCallback(async (contractId, { newCostAmount, reasonNote }) => {
     const previousContract = state.contracts.find(c => c.id === contractId);
-    if (!previousContract) return;
-
+    if (!previousContract || !activeWorkspaceId) return;
     const rolled = rollForward(previousContract.start_date, previousContract.end_date);
     const oldAnnual = annualizedValue(previousContract.cost_amount, previousContract.billing_cycle);
     const newAnnual = annualizedValue(newCostAmount, previousContract.billing_cycle);
     const costSaved = Math.max(0, oldAnnual - newAnnual);
 
-    const historyItem = {
-      id: `hist_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      date: today,
-      action: 'Renegotiated',
-      note: reasonNote || `Renegotiated from $${oldAnnual.toLocaleString()}/yr to $${newAnnual.toLocaleString()}/yr.`,
-      savingsDelta: costSaved
-    };
-
-    const updatedContract = {
-      ...previousContract,
+    const updatedContract = await api.updateContract(contractId, {
       cost_amount: Number(newCostAmount),
       start_date: rolled.startDate,
       end_date: rolled.endDate,
-      status: 'Active',
-      history: [historyItem, ...(previousContract.history || [])]
-    };
-
-    const logEntry = {
-      id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      contract_id: contractId,
-      action_taken: 'Renegotiated',
-      timestamp: today,
-      cost_saved: costSaved,
-      notes: reasonNote || `Renegotiated from $${oldAnnual.toLocaleString()}/yr to $${newAnnual.toLocaleString()}/yr.`
-    };
+      status: 'Active'
+    });
+    const logEntry = await api.createDecisionLog({
+      workspaceId: activeWorkspaceId,
+      contractId,
+      vendorName: previousContract.vendor_name,
+      action: 'Renegotiated',
+      previousAnnualCents: dollarsToCents(oldAnnual),
+      newAnnualCents: dollarsToCents(newAnnual),
+      savedAnnualCents: dollarsToCents(costSaved),
+      decidedBy: currentUser?.id,
+      decidedByName: currentUser?.name,
+      notes: reasonNote || `Renegotiated from ${oldAnnual}/yr to ${newAnnual}/yr.`
+    });
 
     dispatch({
       type: ACTIONS.APPLY_RESOLUTION,
@@ -647,39 +537,31 @@ export function RadarProvider({ children }) {
         updatedContract,
         logEntry,
         previousContract,
-        description: `Renegotiated ${previousContract.vendor_name}. Annual savings: $${costSaved.toLocaleString()}.`
+        description: `Renegotiated ${previousContract.vendor_name}. Annual savings: ${costSaved.toLocaleString()}.`
       }
     });
-  }, [state.contracts, today]);
+  }, [state.contracts, activeWorkspaceId, currentUser?.id, currentUser?.name]);
 
-  const resolveCancel = useCallback((contractId, { noticeSentDate, note }) => {
+  const resolveCancel = useCallback(async (contractId, { noticeSentDate, note }) => {
     const previousContract = state.contracts.find(c => c.id === contractId);
-    if (!previousContract) return;
-
+    if (!previousContract || !activeWorkspaceId) return;
     const annualSaved = annualizedValue(previousContract.cost_amount, previousContract.billing_cycle);
-    const historyItem = {
-      id: `hist_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      date: today,
+
+    const updatedContract = await api.updateContract(contractId, {
+      status: 'Cancelled'
+    });
+    const logEntry = await api.createDecisionLog({
+      workspaceId: activeWorkspaceId,
+      contractId,
+      vendorName: previousContract.vendor_name,
       action: 'Cancelled',
-      note: note || `Notice served on ${noticeSentDate || today}. Saved $${annualSaved.toLocaleString()}/yr.`,
-      savingsDelta: annualSaved
-    };
-
-    const updatedContract = {
-      ...previousContract,
-      status: 'Cancelled',
-      cancel_notice_sent_on: noticeSentDate || today,
-      history: [historyItem, ...(previousContract.history || [])]
-    };
-
-    const logEntry = {
-      id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      contract_id: contractId,
-      action_taken: 'Cancelled',
-      timestamp: today,
-      cost_saved: annualSaved,
-      notes: note || `Notice served on ${noticeSentDate || today}. Saved $${annualSaved.toLocaleString()}/yr.`
-    };
+      previousAnnualCents: dollarsToCents(annualSaved),
+      newAnnualCents: 0,
+      savedAnnualCents: dollarsToCents(annualSaved),
+      decidedBy: currentUser?.id,
+      decidedByName: currentUser?.name,
+      notes: note || `Notice served on ${noticeSentDate || today}.`
+    });
 
     dispatch({
       type: ACTIONS.APPLY_RESOLUTION,
@@ -687,60 +569,68 @@ export function RadarProvider({ children }) {
         updatedContract,
         logEntry,
         previousContract,
-        description: `Cancelled ${previousContract.vendor_name}. Added $${annualSaved.toLocaleString()} to Total Saved.`
+        description: `Cancelled ${previousContract.vendor_name}. Added ${annualSaved.toLocaleString()} to Total Saved.`
       }
     });
-  }, [state.contracts, today]);
+  }, [state.contracts, activeWorkspaceId, currentUser?.id, currentUser?.name, today]);
 
-  const resolveInReview = useCallback((contractId) => {
+  const resolveInReview = useCallback(async (contractId) => {
     const previousContract = state.contracts.find(c => c.id === contractId);
     if (!previousContract) return;
-
-    const updatedContract = {
-      ...previousContract,
-      status: 'In Review'
-    };
-
-    const logEntry = {
-      id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-      contract_id: contractId,
-      action_taken: 'Reviewed',
-      timestamp: today,
-      cost_saved: 0,
-      notes: 'Status changed to In Review.'
-    };
-
+    const updatedContract = { ...previousContract, status: 'In Review' };
     dispatch({
       type: ACTIONS.APPLY_RESOLUTION,
       payload: {
         updatedContract,
-        logEntry,
+        logEntry: null,
         previousContract,
         description: `Marked ${previousContract.vendor_name} In Review.`
       }
     });
-  }, [state.contracts, today]);
+  }, [state.contracts]);
 
-  const undoLastAction = useCallback(() => {
+  const undoLastAction = useCallback(async () => {
+    if (!state.undoState) return;
+    const { previousContract, logId } = state.undoState;
     dispatch({ type: ACTIONS.TRIGGER_UNDO });
-  }, []);
+    try {
+      await api.updateContract(previousContract.id, {
+        cost_amount: previousContract.cost_amount,
+        start_date: previousContract.start_date,
+        end_date: previousContract.end_date,
+        status: previousContract.status
+      });
+      if (logId && isAdmin) {
+        await api.deleteDecisionLog(logId).catch(() => {});
+      }
+    } catch (err) {
+      console.error('Failed to undo in Supabase:', err);
+    }
+  }, [state.undoState, isAdmin]);
 
-  const dismissReminder = useCallback((reminder) => {
-    dispatch({ type: ACTIONS.DISMISS_REMINDER, payload: { reminder } });
-  }, []);
+  const dismissReminder = useCallback(async (reminder) => {
+    if (!reminder?.id) return;
+    const updated = await api.updateReminderStatus(reminder.id, 'dismissed', currentUser?.id);
+    dispatch({ type: ACTIONS.UPDATE_REMINDER, payload: updated });
+  }, [currentUser?.id]);
 
-  const markReminderSent = useCallback((reminder) => {
-    dispatch({ type: ACTIONS.MARK_REMINDER_SENT, payload: { reminder } });
-  }, []);
+  const markReminderSent = useCallback(async (reminder) => {
+    if (!reminder?.id) return;
+    const updated = await api.updateReminderStatus(reminder.id, 'handled', currentUser?.id);
+    dispatch({ type: ACTIONS.UPDATE_REMINDER, payload: updated });
+  }, [currentUser?.id]);
 
-  const loadSampleData = useCallback(() => {
-    const seed = generateSeedData(today);
-    dispatch({ type: ACTIONS.LOAD_SEED_DATA, payload: seed });
-  }, [today]);
+  const seedDemoData = useCallback(async () => {
+    if (!activeWorkspaceId || !currentUser?.id) return;
+    await api.seedWorkspaceDemoData(activeWorkspaceId, today, currentUser.id, currentUser.name);
+    await refreshWorkspaceData();
+  }, [activeWorkspaceId, currentUser?.id, currentUser?.name, today, refreshWorkspaceData]);
 
-  const resetAllData = useCallback(() => {
-    dispatch({ type: ACTIONS.RESET_ALL });
-  }, []);
+  const clearDemoData = useCallback(async () => {
+    if (!activeWorkspaceId || !isAdmin) return;
+    await api.clearWorkspaceDemoData(activeWorkspaceId);
+    await refreshWorkspaceData();
+  }, [activeWorkspaceId, isAdmin, refreshWorkspaceData]);
 
   const value = {
     today,
@@ -755,11 +645,15 @@ export function RadarProvider({ children }) {
     filterOptions,
     enrichedContracts,
     filteredContracts,
+    sortedContracts,
     groupedContracts,
     headlineMetrics,
     dueReminders,
-    allDecisionLog: state.decisionLog,
+    allDecisionLog: visibleDecisionLog,
     undoState: state.undoState,
+    isLoaded: state.isLoaded,
+    isLoadingWorkspaceData: state.isLoadingWorkspaceData,
+    hasDemoData,
     setView,
     selectContract,
     closeSideSheet,
@@ -769,6 +663,7 @@ export function RadarProvider({ children }) {
     addContract,
     bulkAddContracts,
     updateContract,
+    deleteContract,
     resolveRenew,
     resolveRenegotiate,
     resolveCancel,
@@ -776,8 +671,11 @@ export function RadarProvider({ children }) {
     undoLastAction,
     dismissReminder,
     markReminderSent,
-    loadSampleData,
-    resetAllData
+    seedDemoData,
+    clearDemoData,
+    loadSampleData: seedDemoData,
+    resetAllData: clearDemoData,
+    refreshWorkspaceData
   };
 
   return <RadarContext.Provider value={value}>{children}</RadarContext.Provider>;

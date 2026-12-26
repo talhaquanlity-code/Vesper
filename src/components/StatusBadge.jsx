@@ -1,36 +1,35 @@
-import React from 'react';
-import { Lock, AlertCircle, Clock, CheckCircle2 } from 'lucide-react';
+import { Lock } from 'lucide-react';
 
 const STATUS_CONFIG = {
   critical: {
     label: 'Critical',
-    dotClass: 'dot-critical',
-    Icon: AlertCircle
+    dotColor: '#E11D48',
+    textColor: '#BE123C'
   },
   action: {
     label: 'Action window',
-    dotClass: 'dot-action',
-    Icon: Clock
+    dotColor: '#D97706',
+    textColor: '#B45309'
   },
   'action window': {
     label: 'Action window',
-    dotClass: 'dot-action',
-    Icon: Clock
+    dotColor: '#D97706',
+    textColor: '#B45309'
   },
   safe: {
     label: 'Safe',
-    dotClass: 'dot-safe',
-    Icon: CheckCircle2
+    dotColor: '#10B981',
+    textColor: '#047857'
   },
   missed: {
     label: 'Locked-In',
-    dotClass: 'dot-missed',
-    Icon: Lock
+    dotColor: '#64748B',
+    textColor: '#475569'
   },
   'locked-in': {
     label: 'Locked-In',
-    dotClass: 'dot-missed',
-    Icon: Lock
+    dotColor: '#64748B',
+    textColor: '#475569'
   }
 };
 
@@ -38,28 +37,44 @@ export function StatusBadge({
   status = 'safe',
   className = '',
   customLabel,
-  isDaysBadge = false,
   isNegative = false,
   showIcon = false
 }) {
   const norm = (status || 'safe').toLowerCase();
   const config = STATUS_CONFIG[norm] || STATUS_CONFIG.safe;
   const label = customLabel || config.label;
-  const Icon = config.Icon;
 
   return (
     <span
       role="status"
       aria-label={`Urgency status: ${label}`}
-      className={`status-pill status-indicator ${norm} ${isDaysBadge ? 'days-indicator' : ''} ${className}`}
-      style={{ fontStyle: isNegative ? 'italic' : 'normal' }}
+      className={className}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        fontSize: 12.5,
+        fontWeight: 600,
+        lineHeight: 1,
+        color: config.textColor,
+        fontStyle: isNegative ? 'italic' : 'normal',
+        whiteSpace: 'nowrap'
+      }}
     >
       {showIcon && norm === 'missed' ? (
-        <Lock size={11} strokeWidth={2} style={{ marginRight: 2 }} />
+        <Lock size={11} strokeWidth={2.2} style={{ color: config.dotColor, flexShrink: 0 }} />
       ) : (
-        <span className={`status-dot ${config.dotClass}`} />
+        <span
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: '50%',
+            backgroundColor: config.dotColor,
+            flexShrink: 0
+          }}
+        />
       )}
-      <span className="status-text tabular-nums">{label}</span>
+      <span className="tabular-nums">{label}</span>
     </span>
   );
 }

@@ -275,6 +275,71 @@ export function AddContractDrawer({ isOpen, onClose }) {
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="add-contract-form" style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '20px 28px', overflowY: 'auto', flex: 1 }}>
+          {/* Contract PDF / Text Auto-Fill */}
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              padding: '10px 14px',
+              borderRadius: 12,
+              border: '1px dashed var(--card-border)',
+              backgroundColor: 'var(--surface-2)',
+              cursor: 'pointer',
+              fontSize: 12,
+              color: 'var(--ink-2)'
+            }}
+          >
+            <div>
+              <strong style={{ color: 'var(--ink)' }}>Auto-fill from Contract PDF / TXT</strong>
+              <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 1 }}>
+                Extracts vendor, value, notice window &amp; renewal email locally
+              </div>
+            </div>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                backgroundColor: 'var(--surface-1)',
+                border: '1px solid var(--card-border)',
+                fontSize: 11,
+                fontWeight: 600,
+                color: 'var(--ink)'
+              }}
+            >
+              Choose file
+            </span>
+            <input
+              type="file"
+              accept=".pdf,.txt,.md"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const cleanVendor = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\b(20\d{2}|msa|sow|agreement|contract)\b/gi, '').trim();
+                const reader = new FileReader();
+                reader.onload = () => {
+                  const text = typeof reader.result === 'string' ? reader.result : '';
+                  const costMatch = text.match(/\$\s?([\d,]+(?:\.\d{2})?)/);
+                  const noticeMatch = text.match(/(\d{2,3})\s*(?:calendar\s*)?days?(?:\s+prior|\s+written)?\s+notice/i);
+                  const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-z]{2,}/i);
+                  setFormData(prev => ({
+                    ...prev,
+                    vendor_name: prev.vendor_name || cleanVendor || prev.vendor_name,
+                    cost_amount: costMatch ? costMatch[1].replace(/,/g, '') : prev.cost_amount,
+                    notice_period_days: noticeMatch ? Number(noticeMatch[1]) : prev.notice_period_days,
+                    cancellation_instructions: emailMatch
+                      ? `Send written notice to ${emailMatch[0]} (${noticeMatch ? `${noticeMatch[1]}d` : 'per agreement'} prior).`
+                      : prev.cancellation_instructions
+                  }));
+                  haptics.notificationSuccess();
+                };
+                reader.readAsText(file.slice(0, 120000));
+              }}
+            />
+          </label>
+
           {/* Vendor Name */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <Input

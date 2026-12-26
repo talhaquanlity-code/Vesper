@@ -34,10 +34,10 @@ export function generateSeedData(todayStr) {
       cost_amount: 54000,
       auto_renews: true,
       owner_name: 'Elena Rostova',
-      owner_email: 'elena.rostova@meridian.internal',
+      owner_email: 'elena.rostova@acme.internal',
       status: 'Active',
-      cancellation_instructions: 'Submit certified written notice to account-executive@snowflake.com and cc legal@meridian.internal 60 days before anniversary.',
-      document_reference: 'https://vault.internal/contracts/snowflake-master-2025.pdf',
+      cancellation_instructions: 'Submit certified written notice to account-executive@snowflake.com and cc legal@acme.internal 60 days before anniversary.',
+      document_reference: 'https://vault.internal/contracts/snowflake-master-2026.pdf',
       notes: 'Storage spend running 18% under budget. Need executive decision on whether to downsize tier or renew.'
     },
     {
@@ -51,7 +51,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 7500, // $90,000 / yr
       auto_renews: true,
       owner_name: 'Marcus Vance',
-      owner_email: 'marcus.vance@meridian.internal',
+      owner_email: 'marcus.vance@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Email managing partner directly with 30 days written notice. Retainer ends at final day of the active monthly billing cycle.',
       document_reference: 'https://vault.internal/agreements/pentagram-retainer-h1.pdf',
@@ -70,7 +70,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 32400,
       auto_renews: true,
       owner_name: 'Priya Patel',
-      owner_email: 'priya.patel@meridian.internal',
+      owner_email: 'priya.patel@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Organization admin must toggle off auto-renew in Admin Console Billing settings and confirm with assigned customer success manager.',
       document_reference: 'https://vault.internal/contracts/figma-org-2025.pdf',
@@ -87,7 +87,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 5200, // $62,400 / yr
       auto_renews: true,
       owner_name: 'Marcus Vance',
-      owner_email: 'marcus.vance@meridian.internal',
+      owner_email: 'marcus.vance@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Standard 90-day move-out notification submitted via Account Manager portal. Security deposit returned 30 days post vacating.',
       document_reference: 'https://vault.internal/leases/wework-suite-4b.pdf',
@@ -104,7 +104,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 8250, // $33,000 / yr
       auto_renews: true,
       owner_name: 'Elena Rostova',
-      owner_email: 'elena.rostova@meridian.internal',
+      owner_email: 'elena.rostova@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Notice must be submitted through Datadog customer portal support ticket or via email to renewals@datadoghq.com.',
       document_reference: 'https://vault.internal/contracts/datadog-pro.pdf',
@@ -123,7 +123,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 1400, // $16,800 / yr
       auto_renews: true,
       owner_name: 'Priya Patel',
-      owner_email: 'priya.patel@meridian.internal',
+      owner_email: 'priya.patel@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Terminate cluster via Atlas admin console and delete project workspace before billing cycle cutoff.',
       document_reference: 'https://vault.internal/contracts/mongodb-atlas-2025.pdf',
@@ -140,7 +140,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 11250, // $45,000 / yr
       auto_renews: true,
       owner_name: 'Marcus Vance',
-      owner_email: 'marcus.vance@meridian.internal',
+      owner_email: 'marcus.vance@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Send written notice to audit engagement partner 45 days prior to fiscal year close.',
       document_reference: 'https://vault.internal/agreements/kpmg-tax-retainer.pdf',
@@ -157,7 +157,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 3200, // $38,400 / yr
       auto_renews: true,
       owner_name: 'Elena Rostova',
-      owner_email: 'elena.rostova@meridian.internal',
+      owner_email: 'elena.rostova@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Notice submitted via Equinix Customer Portal with de-installation ticket reference.',
       document_reference: 'https://vault.internal/contracts/equinix-dc11.pdf',
@@ -174,7 +174,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 14200,
       auto_renews: true,
       owner_name: 'Marcus Vance',
-      owner_email: 'marcus.vance@meridian.internal',
+      owner_email: 'marcus.vance@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Broker notification to Aon risk team 30 days before anniversary.',
       document_reference: 'https://vault.internal/insurance/travelers-policy.pdf',
@@ -191,7 +191,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 2100, // $25,200 / yr
       auto_renews: true,
       owner_name: 'Elena Rostova',
-      owner_email: 'elena.rostova@meridian.internal',
+      owner_email: 'elena.rostova@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Certified mail to Lumen Enterprise Terminations department in Broomfield, CO. Minimum 60 calendar days required.',
       document_reference: 'https://vault.internal/contracts/lumen-fiber-circuit.pdf',
@@ -208,7 +208,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 9600,
       auto_renews: true,
       owner_name: 'Priya Patel',
-      owner_email: 'priya.patel@meridian.internal',
+      owner_email: 'priya.patel@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Workspace admin settings -> Billing -> Downgrade to Free tier. Takes effect at term expiration.',
       document_reference: 'https://vault.internal/contracts/linear-2025.pdf',
@@ -225,7 +225,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 12000,
       auto_renews: true,
       owner_name: 'Elena Rostova',
-      owner_email: 'elena.rostova@meridian.internal',
+      owner_email: 'elena.rostova@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Notify dedicated strategic account manager via Stripe portal.',
       document_reference: 'https://vault.internal/contracts/stripe-treasury-2025.pdf',
@@ -242,7 +242,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 19500,
       auto_renews: true,
       owner_name: 'Marcus Vance',
-      owner_email: 'marcus.vance@meridian.internal',
+      owner_email: 'marcus.vance@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Notice sent to commercial insurance broker Marsh McLennan. Requires updated security risk questionnaire 30 days prior.',
       document_reference: 'https://vault.internal/insurance/chubb-cyber-policy.pdf',
@@ -259,7 +259,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 72000,
       auto_renews: true,
       owner_name: 'Marcus Vance',
-      owner_email: 'marcus.vance@meridian.internal',
+      owner_email: 'marcus.vance@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Written non-renewal notice must be received by Salesforce renewals team 60 days before annual renewal date.',
       document_reference: 'https://vault.internal/contracts/salesforce-unlimited.pdf',
@@ -278,7 +278,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 14800,
       auto_renews: true,
       owner_name: 'Priya Patel',
-      owner_email: 'priya.patel@meridian.internal',
+      owner_email: 'priya.patel@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Requires 30 days notice to zoom-renewals@zoom.us. Window for this term has closed; next exit window opens in 11 months.',
       document_reference: 'https://vault.internal/contracts/zoom-enterprise.pdf',
@@ -295,7 +295,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 8900,
       auto_renews: true,
       owner_name: 'Elena Rostova',
-      owner_email: 'elena.rostova@meridian.internal',
+      owner_email: 'elena.rostova@acme.internal',
       status: 'Active',
       cancellation_instructions: 'Channel partner renewal agreement. Cancellation must be processed through CDW account manager.',
       document_reference: 'https://vault.internal/contracts/meraki-licensing.pdf',
@@ -314,7 +314,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 21600,
       auto_renews: true,
       owner_name: 'Priya Patel',
-      owner_email: 'priya.patel@meridian.internal',
+      owner_email: 'priya.patel@acme.internal',
       status: 'In Review',
       cancellation_instructions: 'Send written notice to team@makenotion.com or toggle billing tier via billing page.',
       document_reference: 'https://vault.internal/contracts/notion-enterprise.pdf',
@@ -333,7 +333,7 @@ export function generateSeedData(todayStr) {
       cost_amount: 28800,
       auto_renews: false,
       owner_name: 'Marcus Vance',
-      owner_email: 'marcus.vance@meridian.internal',
+      owner_email: 'marcus.vance@acme.internal',
       status: 'Cancelled',
       cancel_notice_sent_on: addCalendarDays(baseToday, -45),
       cancellation_instructions: 'Formal notice served via portal and accepted by HubSpot account team.',
@@ -353,13 +353,226 @@ export function generateSeedData(todayStr) {
       cost_amount: 24000,
       auto_renews: true,
       owner_name: 'Elena Rostova',
-      owner_email: 'elena.rostova@meridian.internal',
+      owner_email: 'elena.rostova@acme.internal',
       status: 'Renewed',
       cancellation_instructions: 'Notify Microsoft/GitHub enterprise rep or adjust seat count prior to 30-day notice cutoff.',
       document_reference: 'https://vault.internal/contracts/github-enterprise-2026.pdf',
       notes: 'Renewed for another full year with Copilot enterprise enablement.'
+    },
+    // --- 15..22: AGGRESSIVE COVERAGE ACROSS WEEKS 0..14 ---
+    {
+      vendor_name: 'Okta Workforce Identity',
+      contract_name: 'SSO & Universal Directory (250 Users)',
+      category: 'SaaS',
+      daysTarget: 2,
+      noticeDays: 30,
+      termDays: 365,
+      billing_cycle: 'Annual',
+      cost_amount: 38400,
+      auto_renews: true,
+      owner_name: 'Elena Rostova',
+      owner_email: 'elena.rostova@acme.internal',
+      status: 'Active',
+      cancellation_instructions: 'Submit non-renewal notice via Okta Support Portal 30 days prior.',
+      document_reference: 'https://vault.internal/contracts/okta-sso.pdf',
+      notes: 'Critical identity provider; confirm seat true-up.'
+    },
+    {
+      vendor_name: 'AWS Enterprise Support',
+      contract_name: 'Cloud Infrastructure & TAM Retainer',
+      category: 'SaaS',
+      daysTarget: 16,
+      noticeDays: 30,
+      termDays: 365,
+      billing_cycle: 'Monthly',
+      cost_amount: 6500,
+      auto_renews: true,
+      owner_name: 'David Kim',
+      owner_email: 'david.kim@acme.internal',
+      status: 'Active',
+      cancellation_instructions: 'Notify AWS enterprise account manager in writing.',
+      document_reference: 'https://vault.internal/contracts/aws-edp.pdf',
+      notes: 'Evaluating 3-year Savings Plan commitment.'
+    },
+    {
+      vendor_name: 'CrowdStrike Falcon',
+      contract_name: 'Endpoint Detection & MDR Coverage',
+      category: 'SaaS',
+      daysTarget: 29,
+      noticeDays: 30,
+      termDays: 365,
+      billing_cycle: 'Annual',
+      cost_amount: 42000,
+      auto_renews: true,
+      owner_name: 'Marcus Vance',
+      owner_email: 'marcus.vance@acme.internal',
+      status: 'Active',
+      cancellation_instructions: 'Email renewals@crowdstrike.com 30 days prior.',
+      document_reference: 'https://vault.internal/contracts/crowdstrike.pdf',
+      notes: 'Security audit complete; license count matches headcount.'
+    },
+    {
+      vendor_name: 'Atlassian Enterprise',
+      contract_name: 'Jira Software & Confluence Cloud',
+      category: 'SaaS',
+      daysTarget: 49,
+      noticeDays: 30,
+      termDays: 365,
+      billing_cycle: 'Annual',
+      cost_amount: 29500,
+      auto_renews: true,
+      owner_name: 'Priya Patel',
+      owner_email: 'priya.patel@acme.internal',
+      status: 'Active',
+      cancellation_instructions: 'Disable auto-renew in Atlassian Admin billing console.',
+      document_reference: 'https://vault.internal/contracts/atlassian.pdf',
+      notes: 'Consolidating sandbox instances before renewal.'
+    },
+    {
+      vendor_name: 'Cloudflare Enterprise',
+      contract_name: 'WAF, Zero Trust & Global CDN',
+      category: 'Telecom',
+      daysTarget: 74,
+      noticeDays: 45,
+      termDays: 365,
+      billing_cycle: 'Annual',
+      cost_amount: 31200,
+      auto_renews: true,
+      owner_name: 'David Kim',
+      owner_email: 'david.kim@acme.internal',
+      status: 'Active',
+      cancellation_instructions: 'Written notice to Cloudflare enterprise CSM.',
+      document_reference: 'https://vault.internal/contracts/cloudflare.pdf',
+      notes: 'Bandwidth utilization steady.'
+    },
+    {
+      vendor_name: 'Gong Revenue AI',
+      contract_name: 'Revenue Intelligence (40 Seats)',
+      category: 'SaaS',
+      daysTarget: 84,
+      noticeDays: 30,
+      termDays: 365,
+      billing_cycle: 'Annual',
+      cost_amount: 46000,
+      auto_renews: true,
+      owner_name: 'Marcus Vance',
+      owner_email: 'marcus.vance@acme.internal',
+      status: 'Active',
+      cancellation_instructions: 'Submit written notice to renewals@gong.io.',
+      document_reference: 'https://vault.internal/contracts/gong.pdf',
+      notes: 'Sales team reviewing seat adoption.'
+    },
+    {
+      vendor_name: 'Slack Enterprise Grid',
+      contract_name: 'Company-Wide Messaging & Compliance',
+      category: 'SaaS',
+      daysTarget: 92,
+      noticeDays: 30,
+      termDays: 365,
+      billing_cycle: 'Annual',
+      cost_amount: 27600,
+      auto_renews: true,
+      owner_name: 'Sarah Jenkins',
+      owner_email: 'sarah.jenkins@acme.internal',
+      status: 'Active',
+      cancellation_instructions: 'Salesforce/Slack enterprise order form non-renewal.',
+      document_reference: 'https://vault.internal/contracts/slack-grid.pdf',
+      notes: 'Active daily usage at 96%.'
+    },
+    {
+      vendor_name: 'Workday HCM',
+      contract_name: 'Core HRIS & Payroll Suite',
+      category: 'SaaS',
+      daysTarget: 102,
+      noticeDays: 60,
+      termDays: 365,
+      billing_cycle: 'Annual',
+      cost_amount: 72000,
+      auto_renews: true,
+      owner_name: 'Sarah Jenkins',
+      owner_email: 'sarah.jenkins@acme.internal',
+      status: 'Renewed',
+      cancellation_instructions: '90-day written notice to Workday account executive.',
+      document_reference: 'https://vault.internal/contracts/workday.pdf',
+      notes: 'Multi-year rate lock confirmed.'
+    },
+    // --- 23 & 24: HISTORICAL CANCELLED AGREEMENTS FOR MULTI-MONTH SAVINGS LEDGER ---
+    {
+      vendor_name: 'SendGrid Pro',
+      contract_name: 'Dedicated IP & Transactional Email Relay',
+      category: 'SaaS',
+      daysTarget: -112,
+      noticeDays: 30,
+      termDays: 365,
+      billing_cycle: 'Annual',
+      cost_amount: 14400,
+      auto_renews: false,
+      owner_name: 'David Kim',
+      owner_email: 'david.kim@acme.internal',
+      status: 'Cancelled',
+      cancel_notice_sent_on: addCalendarDays(baseToday, -118),
+      cancellation_instructions: 'Terminated via Twilio SendGrid billing console prior to renewal anniversary.',
+      document_reference: 'https://vault.internal/contracts/sendgrid-termination.pdf',
+      notes: 'Consolidated outbound transactional email pipelines into AWS SES.'
+    },
+    {
+      vendor_name: 'Deloitte Digital Studio',
+      contract_name: 'Quarterly BI Analytics & Executive Reporting',
+      category: 'Vendor Retainer',
+      daysTarget: -18,
+      noticeDays: 30,
+      termDays: 365,
+      billing_cycle: 'Quarterly',
+      cost_amount: 4500, // $18,000 / yr
+      auto_renews: false,
+      owner_name: 'Sarah Jenkins',
+      owner_email: 'sarah.jenkins@acme.internal',
+      status: 'Cancelled',
+      cancel_notice_sent_on: addCalendarDays(baseToday, -24),
+      cancellation_instructions: 'Written termination served to engagement director 30 days ahead of quarter close.',
+      document_reference: 'https://vault.internal/agreements/deloitte-bi-exit.pdf',
+      notes: 'Transitioned executive dashboarding in-house; eliminated external retainer.'
     }
   ];
+
+  // Historical renegotiations keyed by vendor_name so contract.history & decisionLog stay in sync
+  const pastRenegotiationsByVendor = {
+    'KPMG Advisory': {
+      daysAgo: 148,
+      saved: 9500,
+      note: 'Capped partner advisory hours and blended tax filing rate down by 17%.'
+    },
+    'Equinix Data Hub': {
+      daysAgo: 112,
+      saved: 4800,
+      note: 'Eliminated unused cross-connect ports and locked multi-cabinet power tariff.'
+    },
+    'WeWork Global': {
+      daysAgo: 84,
+      saved: 11400,
+      note: 'Removed 6 unused hotdesk overflow passes while preserving private 12-desk suite.'
+    },
+    'Snowflake Data Cloud': {
+      daysAgo: 60,
+      saved: 6000,
+      note: 'Successfully negotiated a 10% capacity reservation rebate with vendor representative.'
+    },
+    'Chubb Commercial': {
+      daysAgo: 21,
+      saved: 3900,
+      note: 'Applied SOC2 Type II continuous compliance credit to cyber risk endorsement.'
+    },
+    'Lumen Technologies': {
+      daysAgo: 12,
+      saved: 4200,
+      note: 'Benchmarked competing fiber quotes from Cogent to secure a 14% circuit rate cut.'
+    },
+    'CrowdStrike Falcon': {
+      daysAgo: 7,
+      saved: 7200,
+      note: 'Bundled MDR endpoint modules and removed 25 decommissioned contractor seats.'
+    }
+  };
 
   const contracts = [];
   const decisionLog = [];
@@ -405,13 +618,14 @@ export function generateSeedData(todayStr) {
       });
     }
 
-    if (id === 'contract_1') {
+    const renego = pastRenegotiationsByVendor[item.vendor_name];
+    if (renego) {
       contractHistory.unshift({
         id: `hist_${id}_renegotiated`,
-        date: addCalendarDays(baseToday, -60),
+        date: addCalendarDays(baseToday, -renego.daysAgo),
         action: 'Renegotiated',
-        note: 'Successfully negotiated a 10% capacity reservation rebate with vendor representative.',
-        savingsDelta: 6000
+        note: renego.note,
+        savingsDelta: renego.saved
       });
     }
 
@@ -489,17 +703,17 @@ export function generateSeedData(todayStr) {
         notes: 'Contract marked for procurement review.'
       });
     }
-  });
-
-  // Add one past Renegotiated log entry on a contract to demonstrate renegotiation savings in the ledger
-  const renegotiatedSavings = 6000;
-  decisionLog.push({
-    id: 'log_seed_renegotiation',
-    contract_id: 'contract_1', // Snowflake
-    action_taken: 'Renegotiated',
-    timestamp: addCalendarDays(baseToday, -60),
-    cost_saved: renegotiatedSavings,
-    notes: 'Successfully negotiated a 10% capacity reservation rebate with vendor representative.'
+    if (renego) {
+      decisionLog.push({
+        id: `log_${id}_renegotiated`,
+        contract_id: id,
+        vendor_name: item.vendor_name,
+        action_taken: 'Renegotiated',
+        timestamp: addCalendarDays(baseToday, -renego.daysAgo),
+        cost_saved: renego.saved,
+        notes: renego.note
+      });
+    }
   });
 
   return { contracts, decisionLog, reminders: [] };

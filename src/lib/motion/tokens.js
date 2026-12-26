@@ -1,3 +1,5 @@
+import { isLiteMode } from '../perf.js';
+
 /**
  * Motion Tokens & Presets for Renewal Radar
  * Quiet Precision design system: restrained, tactile, 60fps.
@@ -135,9 +137,10 @@ export const variants = {
 };
 
 /**
- * Checks if user prefers reduced motion
+ * Checks if user prefers reduced motion or adaptive lite mode is active
  */
 export function prefersReducedMotion() {
   if (typeof window === 'undefined') return false;
+  if (isLiteMode()) return true;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

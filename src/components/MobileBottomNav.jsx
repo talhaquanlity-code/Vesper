@@ -20,12 +20,13 @@ import { Badge } from './ui/Badge.jsx';
 
 export function MobileBottomNav({ onOpenAddDrawer, onOpenDateModal }) {
   const { activeView, setView, dueReminders = [] } = useRadar();
-  const { currentUser, currentOrg, switchRole, logout, ROLES } = useAuth();
+  const { currentUser, currentOrg, switchRole, logout, canAccessPage, ROLES } = useAuth();
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
   const isAdmin = currentUser?.role === ROLES.ADMIN;
 
   const handleNavClick = (viewId) => {
+    if (!canAccessPage(viewId)) return;
     setView(viewId);
     setIsMoreMenuOpen(false);
   };
@@ -128,45 +129,102 @@ export function MobileBottomNav({ onOpenAddDrawer, onOpenDateModal }) {
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-              className="relative w-full bg-white rounded-t-[32px] p-6 shadow-drawer border-t border-zinc-200/80 z-10 flex flex-col gap-5 max-h-[85vh] overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+24px)]"
+              style={{
+                position: 'relative',
+                width: '100%',
+                backgroundColor: 'var(--surface-1, #FFFFFF)',
+                borderTopLeftRadius: 28,
+                borderTopRightRadius: 28,
+                padding: '14px 20px calc(env(safe-area-inset-bottom, 16px) + 24px) 20px',
+                boxShadow: '0 -12px 40px rgba(10, 10, 11, 0.16)',
+                borderTop: '1px solid var(--card-border, #E5E7EB)',
+                zIndex: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 14,
+                maxHeight: '85vh',
+                overflowY: 'auto'
+              }}
             >
               {/* Drag Handle */}
-              <div className="flex justify-center -mt-2">
-                <div className="w-10 h-1 rounded-full bg-zinc-300" />
+              <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: 2 }}>
+                <div style={{ width: 40, height: 4, borderRadius: 999, backgroundColor: 'var(--surface-3, #E5E7EB)' }} />
               </div>
 
               {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid var(--card-border, #E5E7EB)' }}>
                 <div>
-                  <h3 className="text-base font-bold text-zinc-900 m-0">{currentOrg?.name}</h3>
-                  <span className="text-xs text-zinc-500">{currentUser?.email}</span>
+                  <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>
+                    {currentOrg?.name || 'Acme Technologies'}
+                  </h3>
+                  <span style={{ fontSize: 12, color: 'var(--ink-3)', display: 'block', marginTop: 2 }}>
+                    {currentUser?.email}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsMoreMenuOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-zinc-400 hover:text-zinc-800 bg-zinc-100 border-0 cursor-pointer"
+                  aria-label="Close menu"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'var(--ink-2)',
+                    backgroundColor: 'var(--surface-2, #F3F4F6)',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
                 >
                   <X size={16} />
                 </button>
               </div>
 
               {/* Navigation Links in More */}
-              <div className="flex flex-col gap-1">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <button
                   type="button"
                   onClick={() => handleNavClick('savings')}
-                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-50 text-left text-sm font-semibold text-zinc-900 border-0 bg-transparent cursor-pointer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '12px 14px',
+                    borderRadius: 14,
+                    backgroundColor: 'var(--surface-2, #F8F9FA)',
+                    textAlign: 'left',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: 'var(--ink)',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
                 >
-                  <PiggyBank size={18} className="text-emerald-600" />
+                  <PiggyBank size={18} style={{ color: '#10B981', flexShrink: 0 }} />
                   <span>Savings Trajectory</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleNavClick('import')}
-                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-50 text-left text-sm font-semibold text-zinc-900 border-0 bg-transparent cursor-pointer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '12px 14px',
+                    borderRadius: 14,
+                    backgroundColor: 'var(--surface-2, #F8F9FA)',
+                    textAlign: 'left',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: 'var(--ink)',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
                 >
-                  <Upload size={18} className="text-zinc-600" />
+                  <Upload size={18} style={{ color: 'var(--ink-2)', flexShrink: 0 }} />
                   <span>Import Contracts (CSV)</span>
                 </button>
 
@@ -174,24 +232,52 @@ export function MobileBottomNav({ onOpenAddDrawer, onOpenDateModal }) {
                   <button
                     type="button"
                     onClick={() => handleNavClick('team')}
-                    className="flex items-center justify-between p-3 rounded-xl hover:bg-zinc-50 text-left text-sm font-semibold text-zinc-900 border-0 bg-transparent cursor-pointer"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '12px 14px',
+                      borderRadius: 14,
+                      backgroundColor: 'var(--surface-2, #F8F9FA)',
+                      textAlign: 'left',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: 'var(--ink)',
+                      border: 'none',
+                      cursor: 'pointer'
+                    }}
                   >
-                    <div className="flex items-center gap-3">
-                      <Users size={18} className="text-indigo-600" />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <Users size={18} style={{ color: '#4F46E5', flexShrink: 0 }} />
                       <span>Team Members</span>
                     </div>
                     <Badge role="Admin" size="xs" />
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('settings')}
-                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-50 text-left text-sm font-semibold text-zinc-900 border-0 bg-transparent cursor-pointer"
-                >
-                  <Settings size={18} className="text-zinc-600" />
-                  <span>Settings & Roles</span>
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick('settings')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      padding: '12px 14px',
+                      borderRadius: 14,
+                      backgroundColor: 'var(--surface-2, #F8F9FA)',
+                      textAlign: 'left',
+                      fontSize: 14,
+                      fontWeight: 600,
+                      color: 'var(--ink)',
+                      border: 'none',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    <Settings size={18} style={{ color: 'var(--ink-2)', flexShrink: 0 }} />
+                    <span>Settings & Preferences</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -199,15 +285,28 @@ export function MobileBottomNav({ onOpenAddDrawer, onOpenDateModal }) {
                     setIsMoreMenuOpen(false);
                     onOpenDateModal();
                   }}
-                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-50 text-left text-sm font-semibold text-zinc-900 border-0 bg-transparent cursor-pointer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '12px 14px',
+                    borderRadius: 14,
+                    backgroundColor: 'var(--surface-2, #F8F9FA)',
+                    textAlign: 'left',
+                    fontSize: 14,
+                    fontWeight: 600,
+                    color: 'var(--ink)',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
                 >
-                  <Calendar size={18} className="text-amber-600" />
+                  <Calendar size={18} style={{ color: '#D97706', flexShrink: 0 }} />
                   <span>Date Simulator</span>
                 </button>
               </div>
 
               {/* Sign out */}
-              <div className="pt-3 border-t border-zinc-100">
+              <div style={{ paddingTop: 10, borderTop: '1px solid var(--card-border, #E5E7EB)' }}>
                 <button
                   type="button"
                   onClick={logout}

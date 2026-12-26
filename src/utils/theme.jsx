@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { StatusBar, Style } from '@capacitor/status-bar';
 
 const ThemeContext = createContext({
-  theme: 'dark',
+  theme: 'light',
   toggleTheme: () => {},
   setTheme: () => {}
 });
@@ -15,8 +15,8 @@ export function ThemeProvider({ children }) {
         return saved;
       }
     } catch {}
-    // Default: Dark-first Quiet Precision
-    return 'dark';
+    // Default: Light-first Quiet Precision
+    return 'light';
   });
 
   const syncNativeStatusBar = useCallback(async (currentTheme) => {

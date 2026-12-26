@@ -1,0 +1,637 @@
+/* ==========================================================================
+   Vesper — SAVINGS (Minimal Bento Layout)
+   Matches Radar.jsx design language:
+   Canvas #F0F0ED | Cards #FFFFFF | Inner Wells #F4F4F2 | Ink #111111 | Lime #C8F031
+   ========================================================================== */
+
+.sav-root {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-family: var(--font-sans);
+  color: #111111;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Slim 40px Toolbar (matches .rv3-toolbar) */
+.sav-toolbar {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sav-toolbar-meta {
+  font-size: 13px;
+  font-weight: 400;
+  color: #8A8A8A;
+}
+
+.sav-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Base White Bento Card */
+.sav-card {
+  background-color: #FFFFFF;
+  border-radius: 24px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.sav-card:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.045);
+}
+
+.sav-card-head {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+  flex-shrink: 0;
+}
+
+.sav-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #111111;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.sav-lime-sq {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background-color: #C8F031;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+/* Soft Inner Panel (matches .rv3-inner-panel) */
+.sav-well {
+  background-color: #F4F4F2;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+/* Segmented Pill Well */
+.sav-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background-color: #F4F4F2;
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.sav-seg-btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6E6E6A;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sav-seg-btn.active {
+  background-color: #FFFFFF;
+  color: #111111;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+/* Buttons & Icon Circles */
+.sav-pill-btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.sav-pill-btn:hover {
+  transform: translateY(-1px);
+}
+
+.sav-pill-btn:active {
+  transform: scale(0.97);
+}
+
+.sav-pill-btn.is-lime {
+  background-color: #C8F031;
+  color: #111111;
+}
+
+.sav-pill-btn.is-lime:hover {
+  background-color: #BCE525;
+}
+
+.sav-pill-btn.is-dark {
+  background-color: #111111;
+  color: #FFFFFF;
+}
+
+.sav-pill-btn.is-dark:hover {
+  background-color: #242427;
+}
+
+.sav-pill-btn.is-soft {
+  background-color: #F4F4F2;
+  color: #111111;
+}
+
+.sav-pill-btn.is-soft:hover {
+  background-color: #EAEAE6;
+}
+
+.sav-pill-btn.is-outline {
+  background-color: #FFFFFF;
+  color: #111111;
+  border: 1px solid #E5E5E1;
+}
+
+.sav-pill-btn.is-outline:hover {
+  background-color: #F6F6F4;
+}
+
+.sav-circle-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #E6E6E4;
+  background-color: #FFFFFF;
+  color: #111111;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease;
+}
+
+.sav-circle-btn:hover {
+  background-color: #F4F4F2;
+  transform: scale(1.05);
+}
+
+.sav-circle-btn:active {
+  transform: scale(0.94);
+}
+
+/* ==========================================================================
+   ROW 1: HERO (7 cols) + RESOLUTION SPLIT (5 cols)
+   ========================================================================== */
+.sav-row-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.sav-hero-num {
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: #111111;
+  display: inline-flex;
+  align-items: flex-start;
+}
+
+.sav-hero-curr {
+  font-size: 0.52em;
+  font-weight: 800;
+  line-height: 1;
+  margin-top: 4px;
+  margin-right: 3px;
+}
+
+.sav-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sav-split-tile {
+  background-color: #F4F4F2;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sav-prop-bar {
+  height: 8px;
+  width: 100%;
+  border-radius: 999px;
+  background-color: #ECECE8;
+  overflow: hidden;
+  display: flex;
+  gap: 3px;
+}
+
+/* ==========================================================================
+   ROW 2: ANNUAL GOAL GAUGE (4 cols) + SAVINGS FLOW CAPSULES (8 cols)
+   ========================================================================== */
+.sav-row-mid {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.85fr) minmax(0, 1.55fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.sav-goal-dark {
+  background-color: #111111;
+  color: #FFFFFF;
+  border-radius: 20px;
+  padding: 18px 18px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.sav-goal-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.sav-goal-track-row {
+  background-color: #F4F4F2;
+  border-radius: 14px;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.sav-goal-track-row:hover {
+  background-color: #ECECE8;
+}
+
+.sav-goal-track-row.active {
+  background-color: #FFFFFF;
+  border-color: #111111;
+}
+
+/* Capsule Pill Chart (Image 1 Money Flow) */
+.sav-capsules-stage {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+  min-height: 240px;
+  padding-top: 12px;
+}
+
+.sav-capsule-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  justify-content: flex-end;
+  cursor: pointer;
+}
+
+.sav-capsule-track {
+  width: 100%;
+  max-width: 68px;
+  height: 212px;
+  border-radius: 999px;
+  background-color: #F4F4F2;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+  overflow: hidden;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.sav-capsule-col:hover .sav-capsule-track,
+.sav-capsule-col.active .sav-capsule-track {
+  background-color: #EAEAE6;
+  transform: translateY(-2px);
+}
+
+.sav-capsule-fill {
+  width: 100%;
+  border-radius: 999px;
+  position: relative;
+  transition: height 400ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+}
+
+.sav-capsule-pill {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #111111;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  z-index: 3;
+}
+
+.sav-capsule-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #8A8A8A;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sav-capsule-col.active .sav-capsule-label {
+  color: #111111;
+}
+
+/* ==========================================================================
+   ROW 3: BY CATEGORY (7 cols) + NEXT OPPORTUNITIES (5 cols)
+   ========================================================================== */
+.sav-row-insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.sav-cat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sav-cat-tile {
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 150ms ease, border-color 150ms ease;
+  min-height: 132px;
+}
+
+.sav-cat-tile:hover {
+  transform: translateY(-2px);
+}
+
+.sav-cat-tile.is-primary {
+  background-color: #C8F031;
+  color: #111111;
+}
+
+.sav-cat-tile.is-secondary {
+  background-color: #111111;
+  color: #FFFFFF;
+}
+
+.sav-cat-tile.is-neutral {
+  background-color: #F4F4F2;
+  color: #111111;
+}
+
+.sav-cat-tile.selected {
+  box-shadow: 0 0 0 2px #111111;
+}
+
+.sav-opps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+}
+
+.sav-opp-tile {
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 150ms ease;
+  min-height: 132px;
+}
+
+.sav-opp-tile:hover {
+  transform: translateY(-2px);
+}
+
+.sav-opp-tile.is-lime {
+  background-color: #C8F031;
+  color: #111111;
+}
+
+.sav-opp-tile.is-soft {
+  background-color: #F4F4F2;
+  color: #111111;
+}
+
+/* ==========================================================================
+   ROW 4: MINIMAL HISTORY TABLE (matches .rv3-table-shell)
+   ========================================================================== */
+.sav-table-shell {
+  border: 1px solid #EDEDEB;
+  border-radius: 16px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.sav-table-head {
+  height: 42px;
+  background-color: #F6F6F4;
+  display: grid;
+  grid-template-columns: minmax(180px, 1.6fr) minmax(130px, 1.1fr) 110px 115px 120px 36px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #8A8A8A;
+}
+
+.sav-table-row {
+  height: 56px;
+  display: grid;
+  grid-template-columns: minmax(180px, 1.6fr) minmax(130px, 1.1fr) 110px 115px 120px 36px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-top: 1px solid #F0F0EE;
+  background-color: #FFFFFF;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.sav-table-row:hover {
+  background-color: #FAFAF8;
+}
+
+.sav-mobile-list {
+  display: none;
+}
+
+/* ==========================================================================
+   MODALS (Used by SavingsModals.jsx)
+   ========================================================================== */
+.sav3-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  background-color: rgba(17, 17, 17, 0.48);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.sav3-modal-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background-color: #FFFFFF;
+  border-radius: 26px;
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+  color: #111111;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sav3-field-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #666662;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.sav3-field-input {
+  width: 100%;
+  height: 42px;
+  border-radius: 12px;
+  background-color: #F4F4F2;
+  border: 1.5px solid #E6E6E2;
+  padding: 0 13px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #111111;
+}
+
+.sav3-field-input:focus {
+  background-color: #FFFFFF;
+  border-color: #111111;
+}
+
+.sav3-pill-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.sav3-pill-btn.is-dark { background-color: #111111; color: #FFFFFF; }
+.sav3-pill-btn.is-light { background-color: #F4F4F2; color: #111111; }
+.sav3-pill-btn.is-lime { background-color: #C8F031; color: #111111; }
+
+.sav3-icon-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #E6E6E4;
+  background-color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS
+   ========================================================================== */
+@media (max-width: 1120px) {
+  .sav-row-hero,
+  .sav-row-mid,
+  .sav-row-insights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .sav-card {
+    padding: 18px;
+  }
+  .sav-hero-num {
+    font-size: 40px;
+  }
+  .sav-cat-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sav-capsules-stage {
+    gap: 8px;
+  }
+  .sav-capsule-track {
+    height: 168px;
+  }
+  .sav-table-shell {
+    display: none;
+  }
+  .sav-mobile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+}

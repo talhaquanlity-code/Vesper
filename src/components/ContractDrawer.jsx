@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, Copy, ArrowLeft, UploadCloud, FileText, Trash2, ExternalLink, Paperclip } from 'lucide-react';
+import { X, Check, Copy, ArrowLeft, UploadCloud, FileText, Trash2, ExternalLink, Paperclip, Pencil } from 'lucide-react';
 import { useRadar } from '../store/radarContext.jsx';
+import { useAuth } from '../store/authContext.jsx';
 import { useCurrency } from '../store/currencyContext.jsx';
 import { parseUTCDate } from '../engine/dateUtils.js';
 import { rollForward, annualizedValue } from '../engine/calculations.js';
@@ -30,8 +31,18 @@ export function ContractDrawer() {
     updateContract
   } = useRadar();
 
-  // 'view' | 'renew' | 'renegotiate' | 'cancel'
+  // 'view' | 'edit' | 'renew' | 'renegotiate' | 'cancel'
   const [resolveMode, setResolveMode] = useState('view');
+  const [editForm, setEditForm] = useState({
+    owner_name: '',
+    owner_email: '',
+    cost_amount: '',
+    billing_cycle: 'Annual',
+    notice_period_days: 30,
+    end_date: '',
+    cancellation_instructions: '',
+    notes: ''
+  });
   const [newCostInput, setNewCostInput] = useState('');
   const [renegotiateReason, setRenegotiateReason] = useState('');
   const [cancelDateInput, setCancelDateInput] = useState(today);
@@ -40,7 +51,9 @@ export function ContractDrawer() {
   const [isSuccess, setIsSuccess] = useState(false);
 
   const isReduced = prefersReducedMotion();
-  const { format } = useCurrency();
+  const { format, symbol } = useCurrency();
+  const { canViewNumbers } = useAuth();
+  const displayAmt = (val) => (canViewNumbers ? format(val) : `${symbol}••••`);
 
   // Lenis control & ESC handler
   useEffect(() => {
@@ -162,14 +175,39 @@ export function ContractDrawer() {
             <span className="drawer-top-label label-caps">
               CONTRACT RECORD
             </span>
-            <button
-              type="button"
-              className="icon-btn-soft drawer-close-btn"
-              onClick={handleClose}
-              aria-label="Close drawer"
-            >
-              <X size={16} strokeWidth={1.5} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {resolveMode === 'view' && (
+                <button
+                  type="button"
+                  className="icon-btn-soft drawer-close-btn"
+                  onClick={() => {
+                    setEditForm({
+                      owner_name: activeContract.owner_name || '',
+                      owner_email: activeContract.owner_email || '',
+                      cost_amount: String(activeContract.cost_amount ?? ''),
+                      billing_cycle: activeContract.billing_cycle || 'Annual',
+                      notice_period_days: activeContract.notice_period_days ?? 30,
+                      end_date: activeContract.end_date || '',
+                      cancellation_instructions: activeContract.cancellation_instructions || '',
+                      notes: activeContract.notes || ''
+                    });
+                    setResolveMode('edit');
+                  }}
+                  aria-label="Edit contract"
+                  title="Edit contract"
+                >
+                  <Pencil size={14} strokeWidth={1.7} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-btn-soft drawer-close-btn"
+                onClick={handleClose}
+                aria-label="Close drawer"
+              >
+                <X size={16} strokeWidth={1.5} />
+              </button>
+            </div>
           </div>
 
           <h2 className="drawer-vendor-title">
@@ -186,7 +224,126 @@ export function ContractDrawer() {
 
         {/* Content Body */}
         <div className="drawer-content-body">
-          {resolveMode === 'view' ? (
+          {resolveMode === 'edit' ? (
+            <form
+              id="drawer-edit-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateContract(activeContract.id, {
+                  owner_name: editForm.owner_name.trim() || activeContract.owner_name,
+                  owner_email: editForm.owner_email.trim(),
+                  cost_amount: Number(editForm.cost_amount) || activeContract.cost_amount,
+                  billing_cycle: editForm.billing_cycle,
+                  notice_period_days: Number(editForm.notice_period_days) || activeContract.notice_period_days,
+                  end_date: editForm.end_date || activeContract.end_date,
+                  cancellation_instructions: editForm.cancellation_instructions,
+                  notes: editForm.notes
+                });
+                haptics.notificationSuccess();
+                setResolveMode('view');
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <label className="input-label label-caps">Owner Name</label>
+                  <div className="input-well">
+                    <input
+                      type="text"
+                      value={editForm.owner_name}
+                      onChange={(e) => setEditForm(f => ({ ...f, owner_name: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="input-label label-caps">Owner Email</label>
+                  <div className="input-well">
+                    <input
+                      type="email"
+                      value={editForm.owner_email}
+                      onChange={(e) => setEditForm(f => ({ ...f, owner_email: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <label className="input-label label-caps">Cost Amount</label>
+                  <div className="input-well">
+                    <input
+                      type="number"
+                      min="1"
+                      value={editForm.cost_amount}
+                      onChange={(e) => setEditForm(f => ({ ...f, cost_amount: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="input-label label-caps">Billing Cycle</label>
+                  <div className="input-well">
+                    <select
+                      value={editForm.billing_cycle}
+                      onChange={(e) => setEditForm(f => ({ ...f, billing_cycle: e.target.value }))}
+                      style={{ width: '100%', background: 'transparent', border: 'none', color: 'inherit', fontSize: 13 }}
+                    >
+                      <option value="Annual">Annual</option>
+                      <option value="Quarterly">Quarterly</option>
+                      <option value="Monthly">Monthly</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <label className="input-label label-caps">Notice Period (Days)</label>
+                  <div className="input-well">
+                    <input
+                      type="number"
+                      min="0"
+                      value={editForm.notice_period_days}
+                      onChange={(e) => setEditForm(f => ({ ...f, notice_period_days: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="input-label label-caps">Contract End Date</label>
+                  <div className="input-well">
+                    <input
+                      type="date"
+                      value={editForm.end_date}
+                      onChange={(e) => setEditForm(f => ({ ...f, end_date: e.target.value }))}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="input-label label-caps">Cancellation Instructions</label>
+                <div className="input-well">
+                  <textarea
+                    rows={3}
+                    value={editForm.cancellation_instructions}
+                    onChange={(e) => setEditForm(f => ({ ...f, cancellation_instructions: e.target.value }))}
+                    style={{ width: '100%', background: 'transparent', border: 'none', color: 'inherit', fontSize: 12.5, resize: 'vertical' }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="input-label label-caps">Notes</label>
+                <div className="input-well">
+                  <textarea
+                    rows={2}
+                    value={editForm.notes}
+                    onChange={(e) => setEditForm(f => ({ ...f, notes: e.target.value }))}
+                    style={{ width: '100%', background: 'transparent', border: 'none', color: 'inherit', fontSize: 12.5, resize: 'vertical' }}
+                  />
+                </div>
+              </div>
+            </form>
+          ) : resolveMode === 'view' ? (
             <>
               {/* 1. Key Facts Block on --surface-2 (12px radius) */}
               <div className="drawer-key-facts-well">
@@ -208,12 +365,12 @@ export function ContractDrawer() {
 
                 <div className="fact-item">
                   <span className="fact-label label-caps">ANNUAL VALUE</span>
-                  <span className="fact-value font-mono">{format(activeContract.annualized_value || annualVal)}</span>
+                  <span className="fact-value font-mono">{displayAmt(activeContract.annualized_value || annualVal)}</span>
                 </div>
 
                 <div className="fact-item">
                   <span className="fact-label label-caps">MONTHLY EQUIVALENT</span>
-                  <span className="fact-value font-mono">{format((activeContract.annualized_value || annualVal) / 12)}/mo</span>
+                  <span className="fact-value font-mono">{displayAmt((activeContract.annualized_value || annualVal) / 12)}/mo</span>
                 </div>
 
                 <div className="fact-item">
@@ -652,8 +809,25 @@ export function ContractDrawer() {
                 whileTap={{ scale: 0.96 }}
                 transition={spring.snappy}
               >
-                Cancel
+                Cancel contract
               </motion.button>
+            </div>
+          ) : resolveMode === 'edit' ? (
+            <div className="footer-confirm-row">
+              <button
+                type="button"
+                onClick={() => setResolveMode('view')}
+                className="btn-drawer-back"
+              >
+                Discard
+              </button>
+              <button
+                type="submit"
+                form="drawer-edit-form"
+                className="btn-confirm-action"
+              >
+                Save changes
+              </button>
             </div>
           ) : (
             <div className="footer-confirm-row">

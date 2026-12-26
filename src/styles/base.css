@@ -116,6 +116,11 @@ input, select, textarea {
 .icon-btn-soft:hover {
   background-color: var(--surface-3);
   color: var(--ink);
+  transform: scale(1.04);
+}
+
+.icon-btn-soft:active {
+  transform: scale(0.95);
 }
 
 .icon-btn-soft:focus-visible {
@@ -144,6 +149,12 @@ input, select, textarea {
 
 .btn-primary-lime:hover {
   background-color: var(--lime-dim);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(203, 245, 55, 0.38);
+}
+
+.btn-primary-lime:active {
+  transform: scale(0.97);
 }
 
 .btn-primary-lime:focus-visible {
@@ -171,6 +182,11 @@ input, select, textarea {
 
 .btn-secondary:hover {
   background-color: var(--surface-3);
+  transform: translateY(-1px);
+}
+
+.btn-secondary:active {
+  transform: scale(0.97);
 }
 
 /* Input Fields on --surface-2 Wells */
@@ -211,6 +227,24 @@ input, select, textarea {
 .input-well textarea::placeholder {
   color: var(--ink-3);
   font-weight: 400;
+}
+
+/* Clean in-place tooltip fade animation */
+[data-radix-popper-content-wrapper] {
+  transition: none !important;
+}
+
+@keyframes vesper-tooltip-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.vesper-tooltip-content {
+  animation: vesper-tooltip-in 140ms ease-out both;
 }
 
 /* Screen Reader Accessible Only */

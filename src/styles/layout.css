@@ -516,6 +516,10 @@
   flex-shrink: 0;
 }
 
+.mobile-search-btn {
+  display: none;
+}
+
 /* 30/60/90 Segmented Window Control */
 .window-segmented-control {
   display: flex;
@@ -1390,90 +1394,99 @@
   }
 }
 
-/* Tactile Luxury Status Badges (Soft Tonal Wash + 6px Solid Dot) */
+/* Minimalist Hairline Status Badges */
 .status-pill,
 .status-indicator {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
+  padding: 3px 9px;
+  border-radius: 6px;
   font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.2;
+  font-weight: 500;
+  line-height: 1.25;
   white-space: nowrap;
   letter-spacing: -0.01em;
+  background-color: var(--surface-2);
+  border: 1px solid var(--card-border);
+  color: var(--ink);
 }
 
 .status-pill.critical,
 .status-indicator.critical {
-  background-color: #FFF1F2;
-  color: #BE123C;
+  color: #DC2626;
+  border-color: rgba(220, 38, 38, 0.22);
+  background-color: rgba(220, 38, 38, 0.04);
 }
 
 [data-theme="dark"] .status-pill.critical,
 [data-theme="dark"] .status-indicator.critical {
-  background-color: rgba(244, 63, 94, 0.16);
-  color: #FDA4AF;
+  color: #FB7185;
+  border-color: rgba(251, 113, 133, 0.22);
+  background-color: rgba(251, 113, 133, 0.08);
 }
 
 .status-pill.action,
 .status-indicator.action,
 .status-pill.action\ window,
 .status-indicator.action\ window {
-  background-color: #FFFBEB;
-  color: #92400E;
+  color: #B45309;
+  border-color: rgba(217, 119, 6, 0.22);
+  background-color: rgba(217, 119, 6, 0.04);
 }
 
 [data-theme="dark"] .status-pill.action,
 [data-theme="dark"] .status-indicator.action,
 [data-theme="dark"] .status-pill.action\ window,
 [data-theme="dark"] .status-indicator.action\ window {
-  background-color: rgba(245, 158, 11, 0.16);
-  color: #FCD34D;
+  color: #FBBF24;
+  border-color: rgba(251, 191, 36, 0.22);
+  background-color: rgba(251, 191, 36, 0.08);
 }
 
 .status-pill.safe,
 .status-indicator.safe {
-  background-color: #ECFDF5;
-  color: #065F46;
+  color: var(--ink);
+  border-color: var(--card-border);
+  background-color: var(--surface-1);
 }
 
 [data-theme="dark"] .status-pill.safe,
 [data-theme="dark"] .status-indicator.safe {
-  background-color: rgba(16, 185, 129, 0.16);
-  color: #6EE7B7;
+  color: var(--ink);
+  border-color: var(--card-border);
+  background-color: var(--surface-2);
 }
 
 .status-pill.missed,
 .status-indicator.missed {
-  background-color: #F1F5F9;
-  color: #334155;
+  color: var(--ink-3);
+  border-color: var(--card-border);
+  background-color: var(--surface-2);
 }
 
 [data-theme="dark"] .status-pill.missed,
 [data-theme="dark"] .status-indicator.missed {
-  background-color: rgba(148, 163, 184, 0.16);
-  color: #CBD5E1;
+  color: var(--ink-3);
+  border-color: var(--card-border);
+  background-color: var(--surface-2);
 }
 
 .status-dot {
-  width: 6px;
-  height: 6px;
-  min-width: 6px;
+  width: 5px;
+  height: 5px;
+  min-width: 5px;
   border-radius: 50%;
   display: inline-block;
   flex-shrink: 0;
 }
 
 .dot-critical {
-  background-color: #F43F5E;
-  box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.25);
-  animation: dotPulse 2.2s infinite ease-in-out;
+  background-color: #DC2626;
 }
 
 .dot-action {
-  background-color: #F59E0B;
+  background-color: #D97706;
 }
 
 .dot-safe {
@@ -2530,19 +2543,22 @@
 
 @media (max-width: 767px) {
   .vesper-top-bar {
-    padding: 12px 16px 6px 16px;
-    gap: 10px;
+    padding: 10px 16px 4px 16px;
+    gap: 8px;
+    min-height: 48px;
   }
 
   .top-bar-title {
     font-size: 20px;
-    line-height: 26px;
+    line-height: 24px;
+  }
+
+  .mobile-search-btn {
+    display: inline-flex;
   }
 
   .top-bar-add-btn {
-    height: 36px;
-    padding: 0 14px;
-    font-size: 12.5px;
+    display: none !important;
   }
 
   .vesper-sidebar {
@@ -2554,11 +2570,42 @@
   }
 
   .main-wrapper {
-    padding: 16px 16px calc(76px + env(safe-area-inset-bottom, 16px)) 16px;
+    padding: 12px 14px calc(76px + env(safe-area-inset-bottom, 16px)) 14px;
   }
-  .stats-2x2-grid {
-    grid-template-columns: 1fr;
+
+  .vesper-radar-view {
+    gap: 16px;
+  }
+
+  .radar-hero-grid {
     gap: 14px;
+  }
+
+  .vesper-hero-card {
+    padding: 20px !important;
+    border-radius: 22px !important;
+  }
+
+  .stats-2x2-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .vesper-stat-card {
+    padding: 15px !important;
+    border-radius: 18px !important;
+  }
+
+  .stat-card-title {
+    font-size: 11.5px !important;
+  }
+
+  .stat-figure-num {
+    font-size: 21px !important;
+  }
+
+  .stat-context-row {
+    font-size: 11px !important;
   }
 
   .ledger-table-head {
@@ -2566,13 +2613,13 @@
   }
 
   .vesper-ledger-card {
-    padding: 20px 14px;
-    border-radius: 28px;
+    padding: 16px 14px;
+    border-radius: 22px;
   }
 
   .ledger-row {
-    margin-bottom: 12px;
-    border-radius: 20px;
+    margin-bottom: 8px;
+    border-radius: 16px;
     overflow: hidden;
   }
 
@@ -2713,4 +2760,56 @@
   justify-content: center;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
   transition: all 140ms ease;
+}
+
+/* ============================================================================
+   11. Adaptive Lite Mode & Reduced Motion Fallbacks
+   ============================================================================ */
+html.lite *,
+html.lite *::before,
+html.lite *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 80ms !important;
+}
+
+html.lite * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.lite [class*="shadow"] {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
+}
+
+html.lite .vesper-bottom-tab-bar,
+[data-theme="dark"] html.lite .vesper-bottom-tab-bar,
+html.lite[data-theme="dark"] .vesper-bottom-tab-bar {
+  background-color: var(--surface-1);
+}
+
+html.lite .contract-drawer-backdrop,
+html.lite .vesper-drawer-backdrop,
+html.lite .drawer-backdrop {
+  background-color: rgba(15, 23, 42, 0.56);
+}
+
+html.lite .palette-backdrop {
+  background-color: rgba(0, 0, 0, 0.56);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 80ms !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .top-bar-add-btn {
+    display: none !important;
+  }
 }

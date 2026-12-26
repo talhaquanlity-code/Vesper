@@ -19,7 +19,7 @@ export function initSmoothScroll(wrapperEl) {
     lenisInstance = new Lenis({
       wrapper: wrapperEl || undefined,
       content: wrapperEl ? wrapperEl.firstElementChild : undefined,
-      duration: 1.1,
+      duration: 0.9,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
       gestureOrientation: 'vertical',

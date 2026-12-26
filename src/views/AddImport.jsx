@@ -25,6 +25,8 @@ export function AddImport() {
   const [validationReport, setValidationReport] = useState(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [importedCount, setImportedCount] = useState(null);
+  const [skippedCount, setSkippedCount] = useState(0);
+  const [isImporting, setIsImporting] = useState(false);
 
   const isReduced = prefersReducedMotion();
 
@@ -68,14 +70,20 @@ export function AddImport() {
     }
   };
 
-  const handleConfirmImport = () => {
-    if (!validationReport || validationReport.validRows.length === 0) return;
-    bulkAddContracts(validationReport.validRows);
-    setImportedCount(validationReport.validRows.length);
-    haptics.notificationSuccess();
-    setTimeout(() => {
-      setView('contracts');
-    }, 1200);
+  const handleConfirmImport = async () => {
+    if (!validationReport || validationReport.validRows.length === 0 || isImporting) return;
+    setIsImporting(true);
+    try {
+      const res = await bulkAddContracts(validationReport.validRows);
+      setImportedCount(res?.inserted?.length ?? validationReport.validRows.length);
+      setSkippedCount(res?.skippedCount ?? 0);
+      haptics.notificationSuccess();
+      setTimeout(() => {
+        setView('contracts');
+      }, 1500);
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   const handleDownloadSample = () => {
@@ -106,7 +114,7 @@ export function AddImport() {
       transition={{ duration: 0.2 }}
       style={{ display: 'flex', flexDirection: 'column', gap: 24 }}
     >
-      <div style={{ display: 'grid', gridTemplateColumns: '4fr 8fr', gap: 24, alignItems: 'start' }}>
+      <div data-tour="import-workflow" style={{ display: 'grid', gridTemplateColumns: '4fr 8fr', gap: 24, alignItems: 'start' }}>
         {/* Left: 3-Step Stepper Progress Rail (4 cols) */}
         <div>
           <div className="vesper-calendar-card" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -122,9 +130,9 @@ export function AddImport() {
               <div
                 style={{
                   position: 'absolute',
-                  left: 21,
+                  left: 27,
                   top: 12,
-                  bottom: 12,
+                  bottom: 24,
                   width: 2,
                   backgroundColor: 'var(--surface-3)'
                 }}
@@ -151,7 +159,7 @@ export function AddImport() {
                         height: 24,
                         borderRadius: '50%',
                         backgroundColor: isActive ? 'var(--lime)' : isPast ? 'var(--surface-4)' : 'var(--surface-2)',
-                        color: isActive ? 'var(--canvas)' : isPast ? 'var(--ink)' : 'var(--ink-3)',
+                        color: isActive ? '#0A0A0B' : isPast ? 'var(--ink)' : 'var(--ink-3)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -439,11 +447,28 @@ export function AddImport() {
                       className="btn-primary-lime"
                       whileTap={{ scale: 0.96 }}
                       transition={spring.snappy}
-                      disabled={validationReport.validRows.length === 0}
+                      disabled={validationReport.validRows.length === 0 || isImporting}
                     >
-                      <span>Import {validationReport.validRows.length} valid rows</span>
+                      <span>{isImporting ? 'Importing...' : `Import ${validationReport.validRows.length} valid rows`}</span>
                     </motion.button>
                   </div>
+
+                  {importedCount !== null && (
+                    <div
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        border: '1px solid rgba(16, 185, 129, 0.25)',
+                        color: '#065F46',
+                        fontSize: 13,
+                        fontWeight: 600
+                      }}
+                    >
+                      Imported {importedCount} contract{importedCount === 1 ? '' : 's'}
+                      {skippedCount > 0 ? ` · Skipped ${skippedCount} exact duplicate${skippedCount === 1 ? '' : 's'}` : ''}. Redirecting to Contracts...
+                    </div>
+                  )}
                 </div>
               )}
             </div>

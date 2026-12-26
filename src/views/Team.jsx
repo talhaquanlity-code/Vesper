@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { UserPlus, Search, Shield, Trash2, Mail, CheckCircle2, Clock, AlertCircle, X, Check } from 'lucide-react';
 import { useAuth } from '../store/authContext.jsx';
+import { useNotifications } from '../store/notificationContext.jsx';
 import { spring, prefersReducedMotion } from '../lib/motion/tokens.js';
 import { haptics } from '../utils/haptics.js';
 
@@ -10,24 +11,35 @@ export function Team() {
     currentUser,
     currentOrg,
     orgMembers = [],
+    workspaceInvites = [],
     inviteMember,
+    revokeInvite,
     removeMember,
+    updateMember,
     updateMemberRole,
+    shouldBlurName,
+    canViewOthersData,
     ROLES
   } = useAuth();
+  const { pushNotification } = useNotifications();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [memberToRemove, setMemberToRemove] = useState(null);
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState(ROLES.MANAGER);
+  const [inviteRole, setInviteRole] = useState(ROLES.MEMBER);
   const [inviteTitle, setInviteTitle] = useState('');
+  const [createdInviteLink, setCreatedInviteLink] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isReduced = prefersReducedMotion();
   const isAdmin = currentUser?.role === ROLES.ADMIN;
 
   const filteredMembers = useMemo(() => {
-    let list = orgMembers;
+    let list = isAdmin || canViewOthersData
+      ? orgMembers
+      : orgMembers.filter(m => m.id === currentUser?.id || m.email === currentUser?.email);
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter(
@@ -38,87 +50,80 @@ export function Team() {
       );
     }
     return list;
-  }, [orgMembers, searchQuery]);
+  }, [orgMembers, searchQuery, isAdmin, canViewOthersData, currentUser?.id, currentUser?.email]);
 
   const handleSendInvite = async (e) => {
     e.preventDefault();
     if (!inviteEmail.trim()) return;
     setIsSubmitting(true);
-    await inviteMember({
-      email: inviteEmail.trim(),
-      role: inviteRole,
-      title: inviteTitle.trim() || 'Team Member'
-    });
-    setInviteEmail('');
-    setInviteTitle('');
-    setIsSubmitting(false);
-    setIsInviteModalOpen(false);
-    haptics.notificationSuccess();
+    try {
+      const invite = await inviteMember({
+        email: inviteEmail.trim(),
+        role: inviteRole,
+        title: inviteTitle.trim() || 'Team Member'
+      });
+      const link = invite?.token ? `${window.location.origin}?invite=${invite.token}` : null;
+      setCreatedInviteLink(link);
+      pushNotification({
+        category: 'activity',
+        title: 'Invitation created',
+        body: `Invited ${inviteEmail.trim()} as ${inviteTitle.trim() || 'Team Member'}.`,
+        adminOnly: true,
+        targetView: 'team',
+        showToast: true
+      });
+      setInviteEmail('');
+      setInviteTitle('');
+      haptics.notificationSuccess();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const copyLink = (link, id) => {
+    if (!link) return;
+    navigator.clipboard?.writeText(link);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+    haptics.impactLight();
   };
 
   const handleRoleChange = (memberId, newRole) => {
     if (!isAdmin) return;
+    const member = orgMembers.find(m => m.id === memberId);
     updateMemberRole(memberId, newRole);
+    pushNotification({
+      category: 'activity',
+      title: 'Member role updated',
+      body: `${member?.name || 'Member'} is now ${newRole}.`,
+      adminOnly: true,
+      targetView: 'team',
+      showToast: true
+    });
     haptics.impactLight();
   };
 
   const handleRemove = (member) => {
-    if (!isAdmin) return;
-    if (member.is_current_user) {
-      alert("You cannot remove your own active account.");
-      return;
-    }
-    if (window.confirm(`Are you sure you want to remove ${member.name} (${member.email}) from the workspace?`)) {
-      removeMember(member.id);
-      haptics.impactMedium();
-    }
+    if (!isAdmin || member.is_current_user) return;
+    setMemberToRemove(member);
+    haptics.impactLight();
   };
 
-  // Defense-in-depth: If non-admin somehow accesses Team directly
-  if (!isAdmin) {
-    return (
-      <motion.div
-        initial={isReduced ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0 }}
-        className="vesper-calendar-card"
-        style={{
-          maxWidth: 600,
-          margin: '40px auto',
-          padding: 32,
-          textAlign: 'center',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 16
-        }}
-      >
-        <div
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: '50%',
-            backgroundColor: 'rgba(217, 119, 6, 0.12)',
-            color: 'var(--action, #D97706)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}
-        >
-          <Shield size={24} />
-        </div>
-        <div>
-          <h2 style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>
-            Administrator Access Required
-          </h2>
-          <p style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 8, lineHeight: 1.5 }}>
-            The Team directory and role permission controls are restricted to organization administrators.
-            Your current role is <strong style={{ color: 'var(--ink)' }}>{currentUser?.role || 'Viewer'}</strong>.
-          </p>
-        </div>
-      </motion.div>
-    );
-  }
+  const confirmRemoveMember = () => {
+    if (!memberToRemove) return;
+    const removedName = memberToRemove.name;
+    removeMember(memberToRemove.id);
+    pushNotification({
+      category: 'activity',
+      title: 'Member removed',
+      body: `${removedName} was removed from the workspace.`,
+      adminOnly: true,
+      targetView: 'team',
+      showToast: true
+    });
+    setMemberToRemove(null);
+    haptics.impactMedium();
+  };
 
   return (
     <motion.div
@@ -129,9 +134,9 @@ export function Team() {
       style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 1200, margin: '0 auto', width: '100%' }}
     >
       {/* Top Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+      <div data-tour="team-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)', margin: 0 }}>
               Team Members
             </h2>
@@ -147,7 +152,7 @@ export function Team() {
                 border: '1px solid var(--card-border)'
               }}
             >
-              {orgMembers.length} members
+              {filteredMembers.length} members
             </span>
           </div>
           <p style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink-3)', margin: '4px 0 0 0' }}>
@@ -155,25 +160,46 @@ export function Team() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsInviteModalOpen(true)}
-          className="btn-primary-lime"
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setIsInviteModalOpen(true)}
+            className="btn-primary-lime"
+            style={{
+              height: 38,
+              padding: '0 20px',
+              borderRadius: 'var(--radius-pill)',
+              fontSize: 13,
+              fontWeight: 700,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8
+            }}
+          >
+            <UserPlus size={15} strokeWidth={2.2} />
+            <span>Invite member</span>
+          </button>
+        )}
+      </div>
+
+      {!isAdmin && (
+        <div
           style={{
-            height: 38,
-            padding: '0 20px',
-            borderRadius: 'var(--radius-pill)',
-            fontSize: 13,
-            fontWeight: 700,
-            display: 'inline-flex',
+            padding: '10px 14px',
+            borderRadius: 12,
+            backgroundColor: 'var(--surface-2)',
+            border: '1px solid var(--card-border)',
+            fontSize: 12,
+            color: 'var(--ink-2)',
+            display: 'flex',
             alignItems: 'center',
             gap: 8
           }}
         >
-          <UserPlus size={15} strokeWidth={2.2} />
-          <span>Invite member</span>
-        </button>
-      </div>
+          <Shield size={14} style={{ color: 'var(--ink-3)', flexShrink: 0 }} />
+          <span>Standard member view — only names and titles are visible. Contact an Admin for full member profiles.</span>
+        </div>
+      )}
 
       {/* Main Members Card */}
       <div className="vesper-ledger-card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -236,10 +262,10 @@ export function Team() {
                 }}
               >
                 <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase' }}>Member</th>
-                <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase' }}>Title / Department</th>
-                <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase' }}>Role</th>
-                <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase' }}>Status</th>
-                <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>
+                <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase' }}>{isAdmin ? 'Title / Details' : 'Title'}</th>
+                {isAdmin && <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase' }}>Role</th>}
+                {isAdmin && <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase' }}>Status</th>}
+                {isAdmin && <th style={{ padding: '12px 24px', fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--ink-3)', textTransform: 'uppercase', textAlign: 'right' }}>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -272,11 +298,17 @@ export function Team() {
                           flexShrink: 0
                         }}
                       >
-                        {member.initials || member.name[0]}
+                        {member.avatar ? (
+                          <img src={member.avatar} alt={member.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
+                        ) : (
+                          member.initials || member.name[0]
+                        )}
                       </div>
                       <div>
                         <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span>{member.name}</span>
+                          <span style={shouldBlurName(member.name) ? { filter: 'blur(5px)', userSelect: 'none' } : undefined}>
+                            {member.name}
+                          </span>
                           {member.is_current_user && (
                             <span
                               style={{
@@ -293,16 +325,28 @@ export function Team() {
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--ink-3)', marginTop: 2 }}>
-                          {member.email}
-                        </div>
+                        {isAdmin && (
+                          <div style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--ink-3)', marginTop: 2 }}>
+                            {member.email}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </td>
 
-                  {/* Title */}
+                  {/* Title (+ Bio/Department for Admins) */}
                   <td style={{ padding: '14px 24px', fontSize: 13, fontWeight: 500, color: 'var(--ink-2)' }}>
-                    {member.title || 'Team Member'}
+                    <div>{member.title || 'Team Member'}</div>
+                    {isAdmin && (member.department || member.location) && (
+                      <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>
+                        {[member.department, member.location].filter(Boolean).join(' · ')}
+                      </div>
+                    )}
+                    {isAdmin && member.bio && (
+                      <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 3, maxWidth: 320, lineHeight: 1.35 }}>
+                        {member.bio}
+                      </div>
+                    )}
                   </td>
 
                   {/* Role Dropdown / Badge */}
@@ -325,10 +369,7 @@ export function Team() {
                         }}
                       >
                         <option value={ROLES.ADMIN}>Admin</option>
-                        <option value={ROLES.MANAGER}>Manager</option>
-                        <option value={ROLES.FINANCE}>Finance</option>
-                        <option value={ROLES.HR}>HR</option>
-                        <option value={ROLES.VIEWER}>Viewer</option>
+                        <option value={ROLES.MEMBER}>Member</option>
                       </select>
                     ) : (
                       <span
@@ -342,7 +383,7 @@ export function Team() {
                           border: '1px solid var(--card-border)'
                         }}
                       >
-                        {member.role}
+                        {member.role === ROLES.ADMIN ? 'Admin' : 'Member'}
                       </span>
                     )}
                   </td>
@@ -355,10 +396,12 @@ export function Team() {
                         <span>Active</span>
                       </span>
                     ) : (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--action, #D97706)' }}>
-                        <Clock size={13} />
-                        <span>Invite pending</span>
-                      </span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--action, #D97706)' }}>
+                          <Clock size={13} />
+                          <span>Invite pending</span>
+                        </span>
+                      </div>
                     )}
                   </td>
 
@@ -399,6 +442,61 @@ export function Team() {
           )}
         </div>
       </div>
+
+      {/* Pending Invites (Admin Only) */}
+      {isAdmin && workspaceInvites.length > 0 && (
+        <div className="vesper-ledger-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink)' }}>
+            Pending Invitations ({workspaceInvites.length})
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {workspaceInvites.map((inv) => {
+              const link = `${window.location.origin}?invite=${inv.token}`;
+              return (
+                <div
+                  key={inv.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                    padding: '10px 14px',
+                    borderRadius: 12,
+                    backgroundColor: 'var(--surface-2)',
+                    border: '1px solid var(--card-border)'
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{inv.email}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>
+                      {inv.job_title} · {inv.role === 'admin' ? 'Admin' : 'Member'}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={() => copyLink(link, inv.id)}
+                      className="btn-secondary"
+                      style={{ height: 30, padding: '0 12px', borderRadius: 999, fontSize: 11.5, fontWeight: 600 }}
+                    >
+                      {copiedId === inv.id ? 'Copied!' : 'Copy Invite Link'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => revokeInvite(inv.id)}
+                      className="btn-secondary"
+                      style={{ height: 30, padding: '0 12px', borderRadius: 999, fontSize: 11.5, fontWeight: 600, color: 'var(--critical, #DC2626)' }}
+                    >
+                      Revoke
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Invite Modal */}
       <AnimatePresence>
@@ -462,14 +560,33 @@ export function Team() {
                       onChange={(e) => setInviteRole(e.target.value)}
                       style={{ width: '100%', height: '100%', background: 'transparent', border: 'none', outline: 'none', fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}
                     >
-                      <option value={ROLES.MANAGER}>Manager (Manage contracts & renewals)</option>
-                      <option value={ROLES.FINANCE}>Finance (View spend & savings data)</option>
-                      <option value={ROLES.HR}>HR (View assigned vendors)</option>
-                      <option value={ROLES.VIEWER}>Viewer (Read-only access)</option>
-                      <option value={ROLES.ADMIN}>Admin (Full workspace control)</option>
+                      <option value={ROLES.MEMBER}>Member (Manage contracts &amp; reminders)</option>
+                      <option value={ROLES.ADMIN}>Admin (Full workspace &amp; team control)</option>
                     </select>
                   </div>
                 </div>
+
+                {createdInviteLink && (
+                  <div style={{ padding: 12, borderRadius: 12, backgroundColor: 'var(--surface-2)', border: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>Invite link ready</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        type="text"
+                        readOnly
+                        value={createdInviteLink}
+                        style={{ flex: 1, height: 32, padding: '0 10px', borderRadius: 8, border: '1px solid var(--card-border)', fontSize: 11.5, backgroundColor: 'var(--surface-1)', color: 'var(--ink)' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => copyLink(createdInviteLink, 'modal')}
+                        className="btn-primary-lime"
+                        style={{ height: 32, padding: '0 12px', borderRadius: 999, fontSize: 11.5, fontWeight: 700 }}
+                      >
+                        {copiedId === 'modal' ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="form-field-group">
                   <label className="field-label">Title / Department</label>
@@ -503,6 +620,178 @@ export function Team() {
                   </button>
                 </div>
               </form>
+              {/* Remove Member Confirmation Modal */}
+      <AnimatePresence>
+        {memberToRemove && (
+          <div
+            className="palette-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            onClick={() => setMemberToRemove(null)}
+          >
+            <motion.div
+              onClick={(e) => e.stopPropagation()}
+              initial={isReduced ? false : { opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={isReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 6 }}
+              transition={spring.snappy}
+              style={{
+                width: '100%',
+                maxWidth: 420,
+                backgroundColor: '#FFFFFF',
+                borderRadius: 24,
+                padding: 24,
+                boxShadow: '0 24px 60px rgba(0, 0, 0, 0.22)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16
+              }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Remove team member"
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <h3 style={{ fontSize: 17, fontWeight: 700, color: '#111111', margin: 0 }}>
+                  Remove team member
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setMemberToRemove(null)}
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: '50%',
+                    backgroundColor: '#F4F4F2',
+                    color: '#111111',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                  aria-label="Close modal"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+
+              <p style={{ fontSize: 13.5, color: '#555550', lineHeight: 1.5, margin: 0 }}>
+                Remove <strong style={{ color: '#111111' }}>{memberToRemove.name}</strong> ({memberToRemove.email}) from the workspace? They will immediately lose access.
+              </p>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
+                <button
+                  type="button"
+                  onClick={() => setMemberToRemove(null)}
+                  className="btn-secondary"
+                  style={{ height: 38, padding: '0 16px', borderRadius: 999, fontSize: 13, fontWeight: 600 }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmRemoveMember}
+                  style={{
+                    height: 38,
+                    padding: '0 18px',
+                    borderRadius: 999,
+                    backgroundColor: '#E11D48',
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Remove member
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      {/* Remove Member Confirmation Modal */}
+      <AnimatePresence>
+        {memberToRemove && (
+          <div
+            className="palette-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            onClick={() => setMemberToRemove(null)}
+          >
+            <motion.div
+              onClick={(e) => e.stopPropagation()}
+              initial={isReduced ? false : { opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={isReduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 6 }}
+              transition={spring.snappy}
+              style={{
+                width: '100%',
+                maxWidth: 420,
+                backgroundColor: '#FFFFFF',
+                borderRadius: 24,
+                padding: 24,
+                boxShadow: '0 24px 60px rgba(0, 0, 0, 0.22)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 16
+              }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Remove team member"
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <h3 style={{ fontSize: 17, fontWeight: 700, color: '#111111', margin: 0 }}>
+                  Remove team member
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setMemberToRemove(null)}
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: '50%',
+                    backgroundColor: '#F4F4F2',
+                    color: '#111111',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer'
+                  }}
+                  aria-label="Close modal"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+
+              <p style={{ fontSize: 13.5, color: '#555550', lineHeight: 1.5, margin: 0 }}>
+                Remove <strong style={{ color: '#111111' }}>{memberToRemove.name}</strong> ({memberToRemove.email}) from the workspace? They will immediately lose access.
+              </p>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, paddingTop: 4 }}>
+                <button
+                  type="button"
+                  onClick={() => setMemberToRemove(null)}
+                  className="btn-secondary"
+                  style={{ height: 38, padding: '0 16px', borderRadius: 999, fontSize: 13, fontWeight: 600 }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmRemoveMember}
+                  style={{
+                    height: 38,
+                    padding: '0 18px',
+                    borderRadius: 999,
+                    backgroundColor: '#E11D48',
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Remove member
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

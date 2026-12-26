@@ -1,14 +1,13 @@
 /**
- * Storage Adapter for Renewal Radar
- * Encapsulates localStorage access with safe fallback and JSON serialization.
- * Allows easy swapping for a backend API in the future.
+ * Storage Adapter for Renewal Radar (Vesper)
+ * Client-only UI state (simulatedDate, activeWorkspaceId, savingsGoals).
+ * All business records (contracts, decision_logs, reminders, workspaces) live in Supabase.
  */
 
 const STORAGE_KEYS = {
-  CONTRACTS: 'renewal_radar_contracts_v1',
-  DECISION_LOG: 'renewal_radar_decision_log_v1',
-  REMINDERS: 'renewal_radar_reminders_v1',
-  SIMULATED_DATE: 'renewal_radar_simulated_today_v1'
+  SIMULATED_DATE: 'renewal_radar_simulated_today_v1',
+  SAVINGS_GOALS: 'vesper_savings_goals_v1',
+  ACTIVE_WORKSPACE_ID: 'vesper_active_workspace_id_v1'
 };
 
 class StorageAdapter {
@@ -33,7 +32,7 @@ class StorageAdapter {
         const item = window.localStorage.getItem(key);
         return item ? JSON.parse(item) : defaultValue;
       } catch (err) {
-        console.warn(`[Renewal Radar] Failed to read ${key} from storage:`, err);
+        console.warn(`[Vesper] Failed to read ${key} from storage:`, err);
         return defaultValue;
       }
     }
@@ -46,7 +45,7 @@ class StorageAdapter {
         window.localStorage.setItem(key, JSON.stringify(value));
         return;
       } catch (err) {
-        console.warn(`[Renewal Radar] Failed to write ${key} to storage:`, err);
+        console.warn(`[Vesper] Failed to write ${key} to storage:`, err);
       }
     }
     this.memoryStore[key] = value;
@@ -58,35 +57,22 @@ class StorageAdapter {
         window.localStorage.removeItem(key);
         return;
       } catch (err) {
-        console.warn(`[Renewal Radar] Failed to remove ${key}:`, err);
+        console.warn(`[Vesper] Failed to remove ${key}:`, err);
       }
     }
     delete this.memoryStore[key];
   }
 
-  // Domain accessors
-  getContracts() {
-    return this.getItem(STORAGE_KEYS.CONTRACTS, null);
+  getActiveWorkspaceId() {
+    return this.getItem(STORAGE_KEYS.ACTIVE_WORKSPACE_ID, null);
   }
 
-  setContracts(contracts) {
-    this.setItem(STORAGE_KEYS.CONTRACTS, contracts);
-  }
-
-  getDecisionLog() {
-    return this.getItem(STORAGE_KEYS.DECISION_LOG, []);
-  }
-
-  setDecisionLog(log) {
-    this.setItem(STORAGE_KEYS.DECISION_LOG, log);
-  }
-
-  getReminders() {
-    return this.getItem(STORAGE_KEYS.REMINDERS, []);
-  }
-
-  setReminders(reminders) {
-    this.setItem(STORAGE_KEYS.REMINDERS, reminders);
+  setActiveWorkspaceId(workspaceId) {
+    if (workspaceId) {
+      this.setItem(STORAGE_KEYS.ACTIVE_WORKSPACE_ID, workspaceId);
+    } else {
+      this.removeItem(STORAGE_KEYS.ACTIVE_WORKSPACE_ID);
+    }
   }
 
   getSimulatedDate() {
@@ -101,14 +87,20 @@ class StorageAdapter {
     }
   }
 
+  getSavingsGoals(defaultGoals = null) {
+    return this.getItem(STORAGE_KEYS.SAVINGS_GOALS, defaultGoals);
+  }
+
+  setSavingsGoals(goals) {
+    this.setItem(STORAGE_KEYS.SAVINGS_GOALS, goals);
+  }
+
   clearAll() {
-    this.removeItem(STORAGE_KEYS.CONTRACTS);
-    this.removeItem(STORAGE_KEYS.DECISION_LOG);
-    this.removeItem(STORAGE_KEYS.REMINDERS);
     this.removeItem(STORAGE_KEYS.SIMULATED_DATE);
+    this.removeItem(STORAGE_KEYS.SAVINGS_GOALS);
+    this.removeItem(STORAGE_KEYS.ACTIVE_WORKSPACE_ID);
     this.memoryStore = {};
   }
 }
 
 export const storage = new StorageAdapter();
-

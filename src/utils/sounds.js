@@ -1,3 +1,5 @@
+import { isLiteMode } from '../lib/perf.js';
+
 /**
  * Synthesized Micro-Sound Engine (Web Audio API)
  * Zero external audio assets. Ultra-subtle, tactile, non-fatiguing UI feedback.
@@ -5,14 +7,20 @@
  */
 
 const SOUND_STORAGE_KEY = 'rr_sound_enabled';
+const MIN_TONE_INTERVAL_MS = 40;
 let audioCtx = null;
+let lastToneTimestamp = 0;
 
 function getAudioContext() {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (Ctx) {
-      audioCtx = new Ctx();
+      try {
+        audioCtx = new Ctx({ latencyHint: 'interactive' });
+      } catch {
+        audioCtx = new Ctx();
+      }
     }
   }
   if (audioCtx && audioCtx.state === 'suspended') {
@@ -25,20 +33,26 @@ export function isSoundEnabled() {
   if (typeof window === 'undefined') return false;
   try {
     const val = localStorage.getItem(SOUND_STORAGE_KEY);
-    return val === null ? true : val === 'true';
+    return val === null ? !isLiteMode() : val === 'true';
   } catch {
-    return true;
+    return !isLiteMode();
   }
 }
 
 export function setSoundEnabled(enabled) {
   try {
     localStorage.setItem(SOUND_STORAGE_KEY, String(Boolean(enabled)));
-  } catch {}
+  } catch {
+    // ignore storage access errors
+  }
 }
 
 function playTone({ startFreq, endFreq, duration = 0.025, gain = 0.03, type = 'sine', delay = 0 }) {
   if (!isSoundEnabled()) return;
+  const scheduledAt = performance.now() + delay * 1000;
+  if (scheduledAt - lastToneTimestamp < MIN_TONE_INTERVAL_MS) return;
+  lastToneTimestamp = scheduledAt;
+
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -60,9 +74,20 @@ function playTone({ startFreq, endFreq, duration = 0.025, gain = 0.03, type = 's
     osc.connect(amp);
     amp.connect(ctx.destination);
 
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        amp.disconnect();
+      } catch {
+        // ignore already disconnected nodes
+      }
+    };
+
     osc.start(now);
     osc.stop(now + duration + 0.01);
-  } catch {}
+  } catch {
+    // ignore Web Audio playback errors
+  }
 }
 
 export const sounds = {

@@ -1,67 +1,145 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Radar,
-  ArrowRight,
-  Sparkles,
-  Mail,
-  Lock,
-  User,
-  Eye,
-  EyeOff,
-  CheckCircle2
-} from 'lucide-react';
+import { Radar, ArrowRight, ArrowLeft, Mail, Lock, User, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../store/authContext.jsx';
+import { useNotifications } from '../../store/notificationContext.jsx';
 import { Input } from '../../components/ui/Input.jsx';
 import { spring, prefersReducedMotion } from '../../lib/motion/tokens.js';
 import { haptics } from '../../utils/haptics.js';
 
-export function LoginView() {
-  const { login, signup, isLoading, ROLES } = useAuth();
+export function LoginView({ isRecoveryMode = false }) {
+  const {
+    signInWithPassword,
+    signUp,
+    signInWithGoogle,
+    sendPasswordReset,
+    updatePassword,
+    clearPasswordRecovery,
+    isLoading
+  } = useAuth();
+  const { pushNotification } = useNotifications();
   const isReduced = prefersReducedMotion();
 
-  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
+  const [mode, setMode] = useState(isRecoveryMode ? 'recovery' : 'signin'); // 'signin' | 'signup' | 'forgot' | 'recovery'
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('elena.rostova@meridian.internal');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
-  const [resetSent, setResetSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
+  const [infoMsg, setInfoMsg] = useState(null);
 
-  const isSignUp = mode === 'signup';
+  const effectiveMode = isRecoveryMode ? 'recovery' : mode;
+  const isSignUp = effectiveMode === 'signup';
+  const isForgot = effectiveMode === 'forgot';
+  const isRecovery = effectiveMode === 'recovery';
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    haptics.notificationSuccess();
-    if (isSignUp) {
-      signup({ email: email.trim(), name: fullName.trim() || undefined });
-    } else {
-      login({ email: email.trim(), password });
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    if (isRecovery) {
+      if (password.length < 6) {
+        setErrorMsg('Password must be at least 6 characters.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setErrorMsg('Passwords do not match.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        await updatePassword(password);
+        haptics.notificationSuccess();
+        pushNotification({
+          category: 'security',
+          title: 'Password updated',
+          body: 'Your new password is active.',
+          showToast: true
+        });
+      } catch (err) {
+        haptics.notificationWarning();
+        setErrorMsg(err?.message || 'Could not update password. Your reset link may have expired.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (isForgot) {
+      if (!email.trim()) return;
+      setSubmitting(true);
+      try {
+        await sendPasswordReset(email.trim());
+        haptics.notificationSuccess();
+        setInfoMsg(`Password reset link sent to ${email.trim()}. Check your inbox.`);
+      } catch (err) {
+        haptics.notificationWarning();
+        setErrorMsg(err?.message || 'Could not send reset link. Please verify your email.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    if (!email.trim() || !password) return;
+    setSubmitting(true);
+    try {
+      if (isSignUp) {
+        const res = await signUp({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim() || undefined
+        });
+        haptics.notificationSuccess();
+        if (!res?.session) {
+          setInfoMsg('Account created! Check your email to confirm your address, then sign in.');
+        }
+      } else {
+        await signInWithPassword({ email: email.trim(), password });
+        haptics.notificationSuccess();
+      }
+    } catch (err) {
+      haptics.notificationWarning();
+      setErrorMsg(err?.message || 'Authentication failed. Please check your credentials.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleQuickLogin = (demoEmail, demoRole) => {
+  const handleGoogleSignIn = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
     haptics.impactMedium();
-    setEmail(demoEmail);
-    login({ email: demoEmail, role: demoRole });
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      const msg = err?.message || '';
+      if (msg.toLowerCase().includes('provider') || msg.toLowerCase().includes('oauth')) {
+        setErrorMsg('Google OAuth is not enabled yet in Supabase Dashboard -> Authentication -> Providers -> Google.');
+      } else {
+        setErrorMsg(msg || 'Could not start Google sign-in.');
+      }
+    }
   };
 
-  const handleSSOLogin = (provider) => {
-    haptics.impactMedium();
-    login({
-      email: email || 'elena.rostova@meridian.internal',
-      role: ROLES.ADMIN,
-      provider
-    });
-  };
+  const headerTitle = isRecovery
+    ? 'Set New Password'
+    : isForgot
+      ? 'Reset your password'
+      : isSignUp
+        ? 'Create your Vesper account'
+        : 'Welcome to Vesper';
 
-  const demoAccounts = [
-    { name: 'Elena R.', role: 'Admin', roleEnum: ROLES.ADMIN, title: 'Admin / Ops', email: 'elena.rostova@meridian.internal', dot: '#65A30D', bg: 'rgba(201, 243, 29, 0.22)', text: '#3F6212' },
-    { name: 'Priya P.', role: 'Manager', roleEnum: ROLES.MANAGER, title: 'Procurement', email: 'priya.patel@meridian.internal', dot: '#4F46E5', bg: 'rgba(99, 102, 241, 0.12)', text: '#4338CA' },
-    { name: 'Marcus V.', role: 'Finance', roleEnum: ROLES.FINANCE, title: 'Finance Lead', email: 'marcus.vance@meridian.internal', dot: '#059669', bg: 'rgba(16, 185, 129, 0.12)', text: '#047857' },
-    { name: 'Sarah J.', role: 'HR', roleEnum: ROLES.HR, title: 'People Ops', email: 'sarah.jenkins@meridian.internal', dot: '#9333EA', bg: 'rgba(168, 85, 247, 0.12)', text: '#7E22CE' }
-  ];
+  const headerSubtitle = isRecovery
+    ? 'Choose a strong password for your Vesper account'
+    : isForgot
+      ? 'We will email you a secure password reset link'
+      : isSignUp
+        ? 'Start tracking drop-dead dates & notice windows'
+        : 'Contract deadline & procurement intelligence';
 
   return (
     <div
@@ -71,8 +149,8 @@ export function LoginView() {
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        backgroundColor: 'var(--canvas, #F8F9FA)',
-        color: 'var(--ink, #0A0A0B)',
+        backgroundColor: '#EEF1F5',
+        color: '#111111',
         padding: '24px 16px',
         position: 'relative',
         overflowY: 'auto',
@@ -80,267 +158,280 @@ export function LoginView() {
         userSelect: 'none'
       }}
     >
-      {/* Subtle Top Ambient Lime Glow */}
       <div
         style={{
           position: 'fixed',
           inset: 0,
           pointerEvents: 'none',
-          background: 'radial-gradient(ellipse 70% 45% at 50% -10%, rgba(201, 243, 29, 0.16), transparent 70%)'
+          background: 'radial-gradient(ellipse 70% 45% at 50% -10%, rgba(212, 248, 60, 0.22), transparent 70%)'
         }}
       />
 
       <motion.div
-        initial={isReduced ? false : { opacity: 0, y: 12, scale: 0.98, filter: 'blur(6px)' }}
-        animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+        initial={isReduced ? false : { opacity: 0, y: 12, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={spring.smooth}
         style={{
           width: '100%',
-          maxWidth: 410,
+          maxWidth: 420,
           margin: 'auto 0',
           position: 'relative',
           zIndex: 10,
           display: 'flex',
           flexDirection: 'column',
-          gap: 16
+          gap: 18
         }}
       >
-        {/* Brand Header */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 6 }}>
           <div
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 13,
-              backgroundColor: '#0A0A0B',
-              color: 'var(--lime, #C9F31D)',
+              width: 44,
+              height: 44,
+              borderRadius: 14,
+              backgroundColor: '#111111',
+              color: '#D4F83C',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 6px 18px rgba(10, 10, 11, 0.12)',
+              boxShadow: '0 6px 18px rgba(17, 17, 17, 0.14)',
               marginBottom: 4
             }}
           >
-            <Radar size={21} strokeWidth={2.3} />
+            <Radar size={22} strokeWidth={2.3} />
           </div>
-          <h1 style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.025em', color: 'var(--ink)', margin: 0 }}>
-            {isSignUp ? 'Create your Vesper account' : 'Welcome to Vesper'}
+          <h1 style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.025em', color: '#111111', margin: 0 }}>
+            {headerTitle}
           </h1>
-          <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: 0 }}>
-            {isSignUp
-              ? 'Start tracking drop-dead dates & notice windows'
-              : 'Contract deadline & procurement intelligence'}
+          <p style={{ fontSize: 13, color: '#6B7280', margin: 0 }}>
+            {headerSubtitle}
           </p>
         </div>
 
-        {/* Main Light Auth Card */}
         <div
+          className="rounded-[28px]"
           style={{
-            backgroundColor: 'var(--surface-1, #FFFFFF)',
-            border: '1px solid var(--card-border, #E5E7EB)',
-            borderRadius: 22,
-            padding: 22,
-            boxShadow: '0 12px 34px -8px rgba(10, 10, 11, 0.08), 0 2px 6px rgba(10, 10, 11, 0.03)',
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #E5E7EB',
+            borderRadius: 28,
+            padding: 26,
+            boxShadow: '0 16px 40px -12px rgba(17, 17, 17, 0.08)',
             display: 'flex',
             flexDirection: 'column',
-            gap: 16
+            gap: 18
           }}
         >
-          {/* Segmented Sign In / Sign Up Switch */}
-          <div
-            role="tablist"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              backgroundColor: 'var(--surface-2, #F3F4F6)',
-              border: '1px solid var(--card-border, #E5E7EB)',
-              borderRadius: 999,
-              padding: 3,
-              position: 'relative'
-            }}
-          >
-            {[
-              { id: 'signin', label: 'Sign in' },
-              { id: 'signup', label: 'Create account' }
-            ].map((tab) => {
-              const active = mode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setMode(tab.id);
-                    setResetSent(false);
-                    haptics.impactLight();
-                  }}
-                  style={{
-                    position: 'relative',
-                    zIndex: 1,
-                    height: 34,
-                    border: 'none',
-                    background: 'transparent',
-                    borderRadius: 999,
-                    fontSize: 13,
-                    fontWeight: active ? 700 : 500,
-                    color: active ? 'var(--ink)' : 'var(--ink-3)',
-                    cursor: 'pointer',
-                    transition: 'color 140ms ease'
-                  }}
-                >
-                  {active && (
+          {!isForgot && !isRecovery && (
+            <div
+              role="tablist"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                backgroundColor: '#F3F4F6',
+                border: '1px solid #E5E7EB',
+                borderRadius: 999,
+                padding: 3
+              }}
+            >
+              {[
+                { id: 'signin', label: 'Sign In' },
+                { id: 'signup', label: 'Sign Up' }
+              ].map((tab) => {
+                const active = effectiveMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setMode(tab.id);
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                      haptics.impactLight();
+                    }}
+                    style={{
+                      position: 'relative',
+                      height: 36,
+                      border: 'none',
+                      backgroundColor: active ? '#FFFFFF' : 'transparent',
+                      borderRadius: 999,
+                      fontSize: 13,
+                      fontWeight: active ? 700 : 500,
+                      color: active ? '#111111' : '#6B7280',
+                      boxShadow: active ? '0 2px 6px rgba(0, 0, 0, 0.06)' : 'none',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {errorMsg && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: '10px 12px',
+                borderRadius: 12,
+                backgroundColor: 'rgba(220, 38, 38, 0.08)',
+                border: '1px solid rgba(220, 38, 38, 0.2)',
+                color: '#B91C1C',
+                fontSize: 12.5,
+                fontWeight: 500,
+                lineHeight: 1.4
+              }}
+            >
+              <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {infoMsg && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: '10px 12px',
+                borderRadius: 12,
+                backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                border: '1px solid rgba(16, 185, 129, 0.25)',
+                color: '#065F46',
+                fontSize: 12.5,
+                fontWeight: 500,
+                lineHeight: 1.4
+              }}
+            >
+              <CheckCircle2 size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>{infoMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {!isRecovery && (
+              <>
+                <AnimatePresence initial={false}>
+                  {isSignUp && (
                     <motion.div
-                      layoutId="auth-mode-pill"
-                      transition={spring.snappy}
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        borderRadius: 999,
-                        backgroundColor: 'var(--surface-1, #FFFFFF)',
-                        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.07)',
-                        border: '1px solid var(--card-border)',
-                        zIndex: -1
-                      }}
-                    />
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      style={{ overflow: 'hidden' }}
+                    >
+                      <Input
+                        label="Full Name"
+                        icon={User}
+                        required={isSignUp}
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Elena Rostova"
+                      />
+                    </motion.div>
                   )}
-                  <span style={{ position: 'relative', zIndex: 2 }}>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+                </AnimatePresence>
 
-          {/* Auth Form */}
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-            <AnimatePresence initial={false}>
-              {isSignUp && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  style={{ overflow: 'hidden' }}
+                <Input
+                  label="Work Email"
+                  type="email"
+                  icon={Mail}
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com"
+                />
+              </>
+            )}
+
+            {!isForgot && (
+              <div style={{ position: 'relative' }}>
+                {effectiveMode === 'signin' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                      haptics.impactLight();
+                    }}
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 0,
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#6B7280',
+                      cursor: 'pointer',
+                      zIndex: 2
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+                <Input
+                  label={isRecovery ? 'New Password' : 'Password'}
+                  type={showPassword ? 'text' : 'password'}
+                  icon={Lock}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(prev => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  style={{
+                    position: 'absolute',
+                    right: 12,
+                    top: 32,
+                    background: 'none',
+                    border: 'none',
+                    color: '#6B7280',
+                    cursor: 'pointer',
+                    padding: 4,
+                    display: 'flex',
+                    alignItems: 'center'
+                  }}
                 >
-                  <Input
-                    label="Full name"
-                    icon={User}
-                    required={isSignUp}
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Elena Rostova"
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            )}
 
-            <Input
-              label="Work email"
-              type="email"
-              icon={Mail}
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@company.com"
-            />
-
-            <div style={{ position: 'relative' }}>
+            {isRecovery && (
               <Input
-                label="Password"
+                label="Confirm Password"
                 type={showPassword ? 'text' : 'password'}
                 icon={Lock}
                 required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword(prev => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                style={{
-                  position: 'absolute',
-                  right: 12,
-                  top: 32,
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--ink-3)',
-                  cursor: 'pointer',
-                  padding: 4,
-                  display: 'flex',
-                  alignItems: 'center'
-                }}
-              >
-                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-
-            {!isSignUp && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-2)', cursor: 'pointer', fontWeight: 500 }}>
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    style={{ accentColor: '#0A0A0B', width: 14, height: 14, cursor: 'pointer' }}
-                  />
-                  <span>Keep me signed in</span>
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptics.impactLight();
-                    setResetSent(true);
-                    setTimeout(() => setResetSent(false), 3000);
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--ink-2)',
-                    fontWeight: 600,
-                    fontSize: 12,
-                    cursor: 'pointer'
-                  }}
-                >
-                  Forgot password?
-                </button>
-              </div>
             )}
 
-            {resetSent && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '8px 10px',
-                  borderRadius: 10,
-                  backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                  border: '1px solid rgba(16, 185, 129, 0.25)',
-                  color: '#065F46',
-                  fontSize: 11.5,
-                  fontWeight: 600
-                }}
-              >
-                <CheckCircle2 size={14} />
-                <span>Password reset link sent to {email}</span>
-              </div>
-            )}
-
-            {/* Primary Lime CTA Button */}
             <motion.button
               type="submit"
-              disabled={isLoading}
+              disabled={submitting || isLoading}
               whileHover={isReduced ? {} : { scale: 1.01 }}
               whileTap={isReduced ? {} : { scale: 0.98 }}
               transition={spring.snappy}
-              className="btn-primary-lime"
               style={{
                 width: '100%',
-                height: 42,
-                marginTop: 2,
+                height: 44,
+                marginTop: 4,
                 borderRadius: 999,
-                backgroundColor: 'var(--lime, #C9F31D)',
-                color: '#0A0A0B',
+                backgroundColor: '#D4F83C',
+                color: '#111111',
                 fontSize: 13.5,
                 fontWeight: 800,
                 border: 'none',
@@ -348,153 +439,86 @@ export function LoginView() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 8,
-                cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(201, 243, 29, 0.35)'
+                cursor: submitting ? 'wait' : 'pointer',
+                boxShadow: '0 4px 14px rgba(212, 248, 60, 0.35)'
               }}
             >
-              <span>{isLoading ? 'Please wait...' : isSignUp ? 'Create account & continue' : 'Sign in to workspace'}</span>
+              <span>
+                {submitting
+                  ? 'Please wait...'
+                  : isRecovery
+                    ? 'Update Password'
+                    : isForgot
+                      ? 'Send reset link'
+                      : isSignUp
+                        ? 'Create Account'
+                        : 'Sign In'}
+              </span>
               <ArrowRight size={15} strokeWidth={2.4} />
             </motion.button>
           </form>
 
-          {/* Divider */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ flex: 1, height: 1, backgroundColor: 'var(--card-border)' }} />
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              or continue with
-            </span>
-            <div style={{ flex: 1, height: 1, backgroundColor: 'var(--card-border)' }} />
-          </div>
-
-          {/* SSO Quick Buttons */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          {(isForgot || isRecovery) ? (
             <button
               type="button"
-              onClick={() => handleSSOLogin('Google')}
+              onClick={() => {
+                if (isRecovery) clearPasswordRecovery();
+                setMode('signin');
+                setErrorMsg(null);
+                setInfoMsg(null);
+              }}
               style={{
-                height: 38,
-                borderRadius: 10,
-                backgroundColor: 'var(--surface-1)',
-                border: '1px solid var(--card-border)',
-                color: 'var(--ink)',
-                fontSize: 12.5,
-                fontWeight: 600,
-                display: 'flex',
+                background: 'none',
+                border: 'none',
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 7,
-                cursor: 'pointer',
-                transition: 'background-color 140ms ease'
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-1)'; }}
-            >
-              <span style={{ fontWeight: 800, color: '#EA4335' }}>G</span>
-              <span>Google SSO</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSSOLogin('Microsoft')}
-              style={{
-                height: 38,
-                borderRadius: 10,
-                backgroundColor: 'var(--surface-1)',
-                border: '1px solid var(--card-border)',
-                color: 'var(--ink)',
+                gap: 6,
                 fontSize: 12.5,
                 fontWeight: 600,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 7,
-                cursor: 'pointer',
-                transition: 'background-color 140ms ease'
+                color: '#4B5563',
+                cursor: 'pointer'
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-2)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'var(--surface-1)'; }}
             >
-              <span style={{ fontWeight: 800, color: '#0078D4' }}>M</span>
-              <span>Microsoft</span>
+              <ArrowLeft size={14} />
+              <span>Back to Sign In</span>
             </button>
-          </div>
-        </div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ flex: 1, height: 1, backgroundColor: '#E5E7EB' }} />
+                <span style={{ fontSize: 11, fontWeight: 600, color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  or
+                </span>
+                <div style={{ flex: 1, height: 1, backgroundColor: '#E5E7EB' }} />
+              </div>
 
-        {/* Quick Demo Logins Card */}
-        <div
-          style={{
-            backgroundColor: 'var(--surface-1, #FFFFFF)',
-            border: '1px solid var(--card-border, #E5E7EB)',
-            borderRadius: 18,
-            padding: 14,
-            boxShadow: 'var(--shadow-card)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink-3)', display: 'flex', alignItems: 'center', gap: 5 }}>
-              <Sparkles size={12} style={{ color: '#65A30D' }} />
-              Quick Demo Logins
-            </span>
-            <span style={{ fontSize: 10.5, color: 'var(--ink-3)' }}>1-click preview</span>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {demoAccounts.map((acc) => (
               <button
-                key={acc.email}
                 type="button"
-                onClick={() => handleQuickLogin(acc.email, acc.roleEnum)}
+                onClick={handleGoogleSignIn}
                 style={{
-                  padding: '9px 10px',
-                  borderRadius: 12,
-                  backgroundColor: 'var(--surface-2, #F3F4F6)',
-                  border: '1px solid var(--card-border)',
-                  textAlign: 'left',
-                  cursor: 'pointer',
+                  height: 42,
+                  borderRadius: 999,
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E5E7EB',
+                  color: '#111111',
+                  fontSize: 13,
+                  fontWeight: 600,
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: 3,
-                  transition: 'border-color 140ms ease, background-color 140ms ease'
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  transition: 'background-color 140ms ease'
                 }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--ink-3)';
-                  e.currentTarget.style.backgroundColor = 'var(--surface-1)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--card-border)';
-                  e.currentTarget.style.backgroundColor = 'var(--surface-2)';
-                }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#F9FAFB'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#FFFFFF'; }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, width: '100%' }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>
-                    {acc.name}
-                  </span>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      padding: '2px 7px',
-                      borderRadius: 999,
-                      backgroundColor: acc.bg,
-                      color: acc.text,
-                      fontSize: 10,
-                      fontWeight: 700,
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0
-                    }}
-                  >
-                    <span style={{ width: 5, height: 5, borderRadius: '50%', backgroundColor: acc.dot }} />
-                    {acc.role}
-                  </span>
-                </div>
-                <span style={{ fontSize: 10.5, color: 'var(--ink-3)' }}>{acc.title}</span>
+                <span style={{ fontWeight: 800, color: '#EA4335', fontSize: 14 }}>G</span>
+                <span>Continue with Google</span>
               </button>
-            ))}
-          </div>
+            </>
+          )}
         </div>
       </motion.div>
     </div>

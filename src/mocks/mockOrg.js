@@ -3,11 +3,20 @@ export const mockOrg = {
   name: 'Acme Technologies',
   slug: 'acme-tech',
   logo: null,
+  description: 'Enterprise SaaS & cloud infrastructure procurement workspace.',
   industry: 'Software & Technology',
-  seats_used: 5,
+  seats_used: 6,
   seats_total: 15,
   plan: 'Enterprise Radar',
   created_at: '2025-01-15T09:00:00Z',
   currency: 'USD',
-  domain: 'acme.internal'
+  domain: 'acme.internal',
+  default_notice_days: 30,
+  default_risk_window: 60,
+  alert_thresholds: [60, 30, 14, 7, 1],
+  fiscal_year_start: 'January',
+  slack_webhook_url: '',
+  slack_channel: '#finance-renewals',
+  weekly_digest_enabled: true,
+  auto_escalate_overdue: true
 };
