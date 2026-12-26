@@ -638,7 +638,7 @@ export function Settings({ onOpenDateModal }) {
                     rows={3}
                     value={orgDescription}
                     onChange={(e) => setOrgDescription(e.target.value)}
-                    placeholder="Describe your organization, procurement scope, or renewal policy..."
+                    placeholder="Describe your organization, vendor spending, or renewal policy..."
                     style={{
                       width: '100%',
                       padding: '10px 12px',
@@ -901,34 +901,16 @@ export function Settings({ onOpenDateModal }) {
             <div style={CARD_STYLE}>
               <div>
                 <span className="field-label" style={{ fontSize: 10, marginBottom: 2 }}>CONNECTED WORKFLOWS</span>
-                <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>Slack, Calendar &amp; Webhooks</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink)', margin: 0 }}>Calendar &amp; API</h3>
                 <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '3px 0 0 0' }}>
-                  Route renewal alerts to Slack channels and manage procurement API keys.
+                  Manage workspace API keys and exports.
                 </p>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-                <div style={{ padding: '18px 20px', borderRadius: 14, backgroundColor: 'var(--surface-2)', border: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)' }}>Slack Alerts</div>
-                  <input
-                    type="text"
-                    value={prefs.slackChannel}
-                    onChange={(e) => updatePref('slackChannel', e.target.value)}
-                    placeholder="#finance-renewals"
-                    style={{ padding: '8px 11px', borderRadius: 8, border: '1px solid var(--card-border)', backgroundColor: 'var(--surface-1)', color: 'var(--ink)', fontSize: 12.5 }}
-                  />
-                  <input
-                    type="url"
-                    value={prefs.slackWebhook}
-                    onChange={(e) => updatePref('slackWebhook', e.target.value)}
-                    placeholder="https://hooks.slack.com/services/..."
-                    style={{ padding: '8px 11px', borderRadius: 8, border: '1px solid var(--card-border)', backgroundColor: 'var(--surface-1)', color: 'var(--ink)', fontSize: 12.5 }}
-                  />
-                </div>
-
                 <div style={{ padding: '18px 20px', borderRadius: 14, backgroundColor: 'var(--surface-2)', border: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
                   <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)', marginBottom: 8 }}>Procurement API Key</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)', marginBottom: 8 }}>Workspace API Key</div>
                     <div style={{ padding: '8px 11px', borderRadius: 8, border: '1px solid var(--card-border)', backgroundColor: 'var(--surface-1)', color: 'var(--ink)', fontSize: 12, fontFamily: 'monospace' }}>
                       {prefs.apiKey}
                     </div>

@@ -124,7 +124,7 @@ const EMAIL_TEMPLATES = [
 const SLACK_CHANNELS = [
   '#renewals',
   '#finance-ops',
-  '#procurement',
+  '#vendor-ops',
   '#exec-alerts',
   'Direct Message (@owner)'
 ];

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { UserPlus, Search, Shield, Trash2, Mail, CheckCircle2, Clock, AlertCircle, X, Check } from 'lucide-react';
 import { useAuth } from '../store/authContext.jsx';
+import { formatPlanLimitError, CONTACT_MAILTO } from '../lib/planErrors.js';
 import { useNotifications } from '../store/notificationContext.jsx';
 import { spring, prefersReducedMotion } from '../lib/motion/tokens.js';
 import { haptics } from '../utils/haptics.js';
@@ -30,6 +31,7 @@ export function Team() {
   const [inviteRole, setInviteRole] = useState(ROLES.MEMBER);
   const [inviteTitle, setInviteTitle] = useState('');
   const [createdInviteLink, setCreatedInviteLink] = useState(null);
+  const [inviteError, setInviteError] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -56,6 +58,7 @@ export function Team() {
     e.preventDefault();
     if (!inviteEmail.trim()) return;
     setIsSubmitting(true);
+    setInviteError(null);
     try {
       const invite = await inviteMember({
         email: inviteEmail.trim(),
@@ -75,6 +78,8 @@ export function Team() {
       setInviteEmail('');
       setInviteTitle('');
       haptics.notificationSuccess();
+    } catch (err) {
+      setInviteError(formatPlanLimitError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -566,6 +571,15 @@ export function Team() {
                   </div>
                 </div>
 
+                {inviteError && (
+                  <div style={{ padding: '10px 12px', borderRadius: 12, backgroundColor: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.2)', color: '#B91C1C', fontSize: 12.5, lineHeight: 1.45 }}>
+                    {inviteError}{' '}
+                    <a href={CONTACT_MAILTO} style={{ color: '#991B1B', fontWeight: 700, textDecoration: 'underline' }}>
+                      Contact Us
+                    </a>
+                  </div>
+                )}
+
                 {createdInviteLink && (
                   <div style={{ padding: 12, borderRadius: 12, backgroundColor: 'var(--surface-2)', border: '1px solid var(--card-border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>Invite link ready</div>
@@ -593,7 +607,7 @@ export function Team() {
                   <div className="input-well" style={{ height: 42, padding: '0 14px', borderRadius: 12 }}>
                     <input
                       type="text"
-                      placeholder="e.g. Procurement Lead"
+                      placeholder="e.g. Operations Lead"
                       value={inviteTitle}
                       onChange={(e) => setInviteTitle(e.target.value)}
                       style={{ width: '100%', height: '100%', background: 'transparent', border: 'none', outline: 'none', fontSize: 13, color: 'var(--ink)' }}

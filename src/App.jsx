@@ -15,8 +15,8 @@ import { GuidedTour } from './components/GuidedTour.jsx';
 import { ToursHubContent } from './components/ToursHubContent.jsx';
 import { TooltipProvider } from './components/ui/Tooltip.jsx';
 import { useNotifications } from './store/notificationContext.jsx';
-import { supabase } from './lib/supabase.js';
-import { getBilling } from './lib/billing.js';
+import { LegalPage } from './views/LegalPage.jsx';
+import { formatPlanLimitError, CONTACT_MAILTO } from './lib/planErrors.js';
 
 import { Radar } from './views/Radar.jsx';
 
@@ -42,7 +42,6 @@ export function AppContent() {
     isLoading: isAuthLoading,
     isPasswordRecovery,
     currentUser,
-    activeWorkspaceId,
     workspaces = [],
     pendingInvites = [],
     urlInvite,
@@ -61,38 +60,6 @@ export function AppContent() {
   const [isCreatingFirstWs, setIsCreatingFirstWs] = useState(false);
   const [inviteError, setInviteError] = useState(null);
   const [isAcceptingInvite, setIsAcceptingInvite] = useState(false);
-  const [billingStatus, setBillingStatus] = useState(null);
-  const [wsBillingStatus, setWsBillingStatus] = useState(null);
-
-  useEffect(() => {
-    if (!isLoggedIn) {
-      setBillingStatus(null);
-      setWsBillingStatus(null);
-      return;
-    }
-    let active = true;
-    Promise.all([
-      getBilling(supabase).catch(() => null),
-      activeWorkspaceId
-        ? supabase.rpc('workspace_billing', { p_workspace: activeWorkspaceId }).then(r => r.data).catch(() => null)
-        : Promise.resolve(null),
-    ]).then(([b, wb]) => {
-      if (!active) return;
-      setBillingStatus(b);
-      setWsBillingStatus(wb);
-    });
-    return () => { active = false; };
-  }, [isLoggedIn, activeWorkspaceId]);
-
-  const goToBilling = () => {
-    try {
-      sessionStorage.setItem('vesper_settings_tab', 'billing');
-      window.dispatchEvent(new CustomEvent('vesper:open-settings-tab', { detail: 'billing' }));
-    } catch {
-      // ignore
-    }
-    setView('settings');
-  };
 
   const handleAcceptInvite = async (token) => {
     if (!token || isAcceptingInvite) return;
@@ -101,14 +68,7 @@ export function AppContent() {
     try {
       await acceptInvite(token);
     } catch (err) {
-      const combined = `${err?.message || ''} ${err?.details || ''} ${err?.hint || ''}`;
-      if (combined.includes('SEAT_LIMIT')) {
-        setInviteError('This workspace has reached its seat limit on the current plan. Ask the workspace admin to upgrade, or create your own workspace below.');
-      } else if (combined.includes('INVITE_EMAIL_MISMATCH')) {
-        setInviteError('This invite was sent to a different email address. Sign in with the invited email, or create your own workspace below.');
-      } else {
-        setInviteError(err?.message || 'Could not accept invitation. Please try again or create your own workspace.');
-      }
+      setInviteError(formatPlanLimitError(err));
     } finally {
       setIsAcceptingInvite(false);
     }
@@ -247,6 +207,11 @@ export function AppContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [setView, canAccessPage]);
 
+  // 0. Public Legal Routes (/terms & /privacy)
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  if (pathname === '/terms') return <LegalPage type="terms" />;
+  if (pathname === '/privacy') return <LegalPage type="privacy" />;
+
   // 1. Auth & Password Recovery Gate
   if (isAuthLoading) {
     return <div style={{ height: '100dvh', backgroundColor: '#EEF1F5' }} />;
@@ -288,7 +253,12 @@ export function AppContent() {
               </div>
               {inviteError && (
                 <div style={{ padding: '10px 12px', borderRadius: 12, backgroundColor: 'rgba(220, 38, 38, 0.08)', border: '1px solid rgba(220, 38, 38, 0.2)', color: '#B91C1C', fontSize: 12.5, lineHeight: 1.45, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <span>{inviteError}</span>
+                  <span>
+                    {inviteError}{' '}
+                    <a href={CONTACT_MAILTO} style={{ color: '#991B1B', fontWeight: 700, textDecoration: 'underline' }}>
+                      Contact Us
+                    </a>
+                  </span>
                   <button
                     type="button"
                     onClick={handleQuickCreateOwnWorkspace}
@@ -428,7 +398,12 @@ export function AppContent() {
               </div>
               {inviteError && (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '8px 10px', borderRadius: 10, backgroundColor: 'rgba(239, 68, 68, 0.18)', border: '1px solid rgba(248, 113, 113, 0.4)', color: '#FEE2E2', fontSize: 12, fontWeight: 500 }}>
-                  <span>{inviteError}</span>
+                  <span>
+                    {inviteError}{' '}
+                    <a href={CONTACT_MAILTO} style={{ color: '#D4F83C', fontWeight: 700, textDecoration: 'underline' }}>
+                      Contact Us
+                    </a>
+                  </span>
                   <button
                     type="button"
                     onClick={handleQuickCreateOwnWorkspace}
@@ -439,34 +414,6 @@ export function AppContent() {
                   </button>
                 </div>
               )}
-            </div>
-          )}
-          {(billingStatus?.plan === 'expired' || wsBillingStatus?.can_write === false) && (
-            <div
-              style={{
-                backgroundColor: '#FEF2F2',
-                color: '#991B1B',
-                border: '1px solid #FECACA',
-                borderRadius: 14,
-                padding: '9px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                flexWrap: 'wrap',
-                fontSize: 12.5,
-                fontWeight: 600,
-                marginBottom: 8
-              }}
-            >
-              <span>Your trial or plan has ended — this workspace is read-only and automated reminders are paused.</span>
-              <button
-                type="button"
-                onClick={goToBilling}
-                style={{ height: 28, padding: '0 12px', borderRadius: 999, backgroundColor: '#111111', color: '#D4F83C', fontSize: 12, fontWeight: 700, cursor: 'pointer', border: 'none', whiteSpace: 'nowrap' }}
-              >
-                Go to Billing
-              </button>
             </div>
           )}
           <TopHeader
@@ -534,6 +481,13 @@ export function AppContent() {
               </AnimatePresence>
             </Suspense>
           </main>
+              <footer style={{ maxWidth: 1360, margin: '28px auto 0 auto', padding: '14px 4px 4px 4px', borderTop: '1px solid rgba(17,17,17,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12, color: 'var(--ink-3)' }}>
+                <span>Vesper Renewal Radar</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                  <a href="/terms" style={{ color: 'var(--ink-3)', textDecoration: 'none' }}>Terms</a>
+                  <a href="/privacy" style={{ color: 'var(--ink-3)', textDecoration: 'none' }}>Privacy</a>
+                </div>
+              </footer>
             </div>
           </div>
         </div>

@@ -138,8 +138,8 @@ export function LoginView({ isRecoveryMode = false }) {
     : isForgot
       ? 'We will email you a secure password reset link'
       : isSignUp
-        ? 'Start tracking drop-dead dates & notice windows'
-        : 'Contract deadline & procurement intelligence';
+        ? 'Track renewal dates and notice deadlines in one place.'
+        : 'Never miss a contract cancellation deadline.';
 
   return (
     <div
@@ -519,6 +519,12 @@ export function LoginView({ isRecoveryMode = false }) {
               </button>
             </>
           )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, fontSize: 12, color: '#6B7280' }}>
+          <a href="/terms" style={{ color: '#6B7280', textDecoration: 'none' }}>Terms of Service</a>
+          <span>·</span>
+          <a href="/privacy" style={{ color: '#6B7280', textDecoration: 'none' }}>Privacy Policy</a>
         </div>
       </motion.div>
     </div>

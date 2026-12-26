@@ -48,7 +48,7 @@ const ALERT_WINDOWS = [
 const APPROVERS = [
   'Finance & CFO',
   'Department Leads',
-  'Procurement / Ops',
+  'Operations Team',
   'Founder / CEO'
 ];
 
@@ -352,7 +352,7 @@ export function CreateOrgView() {
                         rows={2}
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
-                        placeholder="e.g. B2B SaaS finance & procurement team tracking annual vendor commitments."
+                        placeholder="e.g. B2B SaaS finance & ops team tracking annual vendor renewals."
                         style={{
                           width: '100%',
                           background: 'transparent',
